@@ -190,6 +190,95 @@ function SedesManager() {
   )
 }
 
+// ── ABM de comercios adheridos (beneficios) ─────────────────────────────────────
+
+function ComercioRow({ comercio: c }) {
+  const qc = useQueryClient()
+  const fileRef = useRef(null)
+  const [nombre, setNombre] = useState(c.nombre)
+  const [benef, setBenef]   = useState(c.beneficio)
+  useEffect(() => { setNombre(c.nombre); setBenef(c.beneficio) }, [c.nombre, c.beneficio])
+  const refetch = () => qc.invalidateQueries({ queryKey: ['config-comercios'] })
+
+  const patch = async (data) => { await api.patch(`/config/comercios/${c.id}/`, data); refetch() }
+
+  async function onLogo(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const uri = await fileADataURI(file, 160)
+    patch({ logo: uri })
+  }
+
+  return (
+    <div className="flex items-center gap-2 border border-dark-border rounded-xl p-2">
+      <button type="button" onClick={() => fileRef.current?.click()} title="Subir logo"
+        className="w-12 h-12 rounded-lg bg-white/90 flex items-center justify-center overflow-hidden shrink-0 border border-dark-border">
+        {c.logo ? <img src={c.logo} alt="" className="max-h-11 max-w-[44px] object-contain" /> : <Upload size={14} className="text-gray-500" />}
+      </button>
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onLogo} />
+      <div className="flex-1 min-w-0 space-y-1">
+        <input className="input w-full text-sm py-1" value={nombre} placeholder="Nombre del comercio"
+          onChange={e => setNombre(e.target.value)}
+          onBlur={() => { const v = nombre.trim(); if (v && v !== c.nombre) patch({ nombre: v }); else setNombre(c.nombre) }} />
+        <input className="input w-full text-xs py-1" value={benef} placeholder="Descripción del beneficio (ej: 10% OFF)"
+          onChange={e => setBenef(e.target.value)}
+          onBlur={() => { if (benef !== c.beneficio) patch({ beneficio: benef.trim() }) }} />
+      </div>
+      <button type="button" onClick={() => patch({ activo: !c.activo })}
+        className={clsx('text-xs px-2 py-1.5 rounded-lg border shrink-0',
+          c.activo ? 'border-dark-border text-dark-muted hover:text-amber-400' : 'border-green-800/40 text-green-400')}>
+        {c.activo ? 'Activo' : 'Inactivo'}
+      </button>
+      <button type="button" onClick={async () => { if (confirm('¿Eliminar comercio?')) { await api.delete(`/config/comercios/${c.id}/`); refetch() } }}
+        className="text-dark-muted hover:text-red-400 shrink-0 p-1.5"><Trash2 size={15} /></button>
+    </div>
+  )
+}
+
+function ComerciosManager() {
+  const qc = useQueryClient()
+  const { data: comercios = [], isLoading } = useQuery({
+    queryKey: ['config-comercios'],
+    queryFn: () => api.get('/config/comercios/').then(r => r.data),
+  })
+  const [nuevo, setNuevo] = useState({ nombre: '', beneficio: '' })
+
+  async function agregar() {
+    if (!nuevo.nombre.trim()) return
+    await api.post('/config/comercios/', { nombre: nuevo.nombre.trim(), beneficio: nuevo.beneficio.trim(), orden: comercios.length + 1 })
+    setNuevo({ nombre: '', beneficio: '' })
+    qc.invalidateQueries({ queryKey: ['config-comercios'] })
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2 text-xs text-dark-muted">
+        <Building2 size={14} /> Comercios adheridos (beneficios)
+      </div>
+      {isLoading ? <div className="h-16 bg-dark-bg rounded-xl animate-pulse" /> : (
+        <div className="space-y-2">
+          {comercios.map(c => <ComercioRow key={c.id} comercio={c} />)}
+          {comercios.length === 0 && <p className="text-xs text-dark-muted">Todavía no hay comercios. Agregá el primero abajo.</p>}
+        </div>
+      )}
+      <div className="flex items-center gap-2 pt-1">
+        <input className="input w-40 text-sm" placeholder="Comercio" value={nuevo.nombre}
+          onChange={e => setNuevo(n => ({ ...n, nombre: e.target.value }))} />
+        <input className="input flex-1 text-sm" placeholder="Beneficio (ej: 10% OFF)" value={nuevo.beneficio}
+          onChange={e => setNuevo(n => ({ ...n, beneficio: e.target.value }))}
+          onKeyDown={e => e.key === 'Enter' && agregar()} />
+        <button type="button" onClick={agregar}
+          className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-dark-border bg-dark-bg text-dark-muted hover:text-dark-text transition-colors flex-shrink-0">
+          <Plus size={13} /> Agregar
+        </button>
+      </div>
+      <p className="text-[11px] text-dark-muted leading-relaxed">
+        El logo lo subís tocando el cuadrito de cada comercio. Los comercios activos aparecen en la página de beneficios de los alumnos al día.
+      </p>
+    </div>
+  )
+}
+
 export default function ConfigNegocioPage() {
   const qc = useQueryClient()
   const { data, isLoading } = useQuery({
@@ -278,6 +367,10 @@ export default function ConfigNegocioPage() {
             value={form.logo_oscuro}
             onChange={v => set('logo_oscuro', v)}
           />
+
+          <div className="border-t border-dark-border pt-4">
+            <ComerciosManager />
+          </div>
 
           {error && <p className="text-sm text-red-400 bg-red-900/20 border border-red-800/30 rounded-xl px-4 py-3">{error}</p>}
 

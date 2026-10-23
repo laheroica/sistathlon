@@ -1,13 +1,14 @@
 from django.db.models import Q
 from rest_framework import generics, filters
-from rest_framework.decorators import api_view
-from rest_framework.permissions import IsAuthenticated, SAFE_METHODS, BasePermission
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated, AllowAny, SAFE_METHODS, BasePermission
 from rest_framework.response import Response
-from .models import Alumno, EstadoAlumno, DiscipConfig, NegocioConfig, Sede
+from .models import Alumno, EstadoAlumno, DiscipConfig, NegocioConfig, Sede, Comercio
 from .serializers import (
     AlumnoListSerializer, AlumnoDetailSerializer,
     AlumnoCreateSerializer, AlumnoPatchSerializer,
     DiscipConfigSerializer, NegocioConfigSerializer, SedeSerializer,
+    ComercioSerializer,
 )
 from .auth_views import get_rol
 
@@ -32,6 +33,40 @@ class NegocioConfigView(generics.RetrieveUpdateAPIView):
 
 
 # ── Sedes / sucursales (ABM dinámico) ──────────────────────────────────────────
+
+# ── Beneficios: comercios adheridos (ABM) + página pública ──────────────────────
+
+class ComercioListCreateView(generics.ListCreateAPIView):
+    serializer_class   = ComercioSerializer
+    permission_classes = [SadminOrReadOnly]
+    pagination_class   = None
+    queryset           = Comercio.objects.all()
+
+
+class ComercioDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class   = ComercioSerializer
+    permission_classes = [SadminOrReadOnly]
+    queryset           = Comercio.objects.all()
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def beneficios_publico(request, token):
+    """Página pública de beneficios del alumno (la que abre el QR). Sin login."""
+    alumno = Alumno.objects.filter(beneficio_token=token).first()
+    if not alumno:
+        return Response({'error': 'QR no válido o inexistente.'}, status=404)
+    cfg = NegocioConfig.get()
+    vigente = alumno.estado == EstadoAlumno.ACTIVO
+    comercios = Comercio.objects.filter(activo=True)
+    return Response({
+        'alumno':   alumno.nombre_completo,
+        'vigente':  vigente,
+        'estado':   alumno.estado,
+        'negocio':  {'nombre': cfg.nombre, 'ciudad': cfg.ciudad, 'logo': cfg.logo_claro},
+        'comercios': ComercioSerializer(comercios, many=True).data,
+    })
+
 
 class SedeListCreateView(generics.ListCreateAPIView):
     serializer_class   = SedeSerializer

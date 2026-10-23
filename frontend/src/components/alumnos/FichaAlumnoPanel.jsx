@@ -296,41 +296,32 @@ export default function FichaAlumnoPanel({ alumno: alumnoInit, open, onClose }) 
         {/* ── Beneficios (QR) ─────────────────────────────────────────── */}
         {(() => {
           const qrUrl = alumno.beneficio_qr_url
+          if (!qrUrl) return null
           const img = (dpi) => `https://barcode.tec-it.com/barcode.ashx?data=${encodeURIComponent(qrUrl)}&code=QRCode&dpi=${dpi}&imagetype=Png`
           return (
             <div className="card space-y-3">
               <p className="text-xs font-semibold text-dark-muted uppercase tracking-wider flex items-center gap-1.5">
                 <QrCode size={13} /> QR de beneficios
               </p>
-              {qrUrl ? (
-                <div className="flex items-start gap-4">
-                  <img src={img(120)} alt="QR de beneficios" className="w-32 h-32 bg-white rounded-lg p-1.5 shrink-0" />
-                  <div className="flex-1 min-w-0 space-y-2">
-                    <p className="text-xs text-dark-muted">El alumno presenta este QR en los comercios adheridos.</p>
-                    <a href={img(300)} target="_blank" rel="noreferrer"
+              <div className="flex items-start gap-4">
+                <img src={img(120)} alt="QR de beneficios" className="w-32 h-32 bg-white rounded-lg p-1.5 shrink-0" />
+                <div className="flex-1 min-w-0 space-y-2">
+                  <p className="text-xs text-dark-muted">El alumno presenta este QR en los comercios adheridos. Sus beneficios se activan solos si está al día.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <a href={img(400)} target="_blank" rel="noreferrer"
                       className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-dark-border bg-dark-bg text-dark-muted hover:text-dark-text transition-colors">
-                      <Download size={13} /> Descargar imagen
+                      <Download size={13} /> Descargar
                     </a>
                     <button type="button"
                       onClick={() => { navigator.clipboard?.writeText(qrUrl); toast.success('Link copiado') }}
-                      className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-dark-border bg-dark-bg text-dark-muted hover:text-dark-text transition-colors ml-2">
+                      className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-dark-border bg-dark-bg text-dark-muted hover:text-dark-text transition-colors">
                       <Copy size={13} /> Copiar link
                     </button>
+                    <a href={qrUrl} target="_blank" rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-dark-border bg-dark-bg text-dark-muted hover:text-dark-text transition-colors">
+                      <QrCode size={13} /> Ver página
+                    </a>
                   </div>
-                </div>
-              ) : (
-                <p className="text-xs text-dark-muted">Este alumno todavía no tiene QR asignado. Pegá su id abajo.</p>
-              )}
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="text-xs text-dark-muted w-20 shrink-0">ID beneficio</span>
-                <div className="flex-1 min-w-0">
-                  <CampoEditable
-                    label="ID beneficio"
-                    value={alumno.beneficio_id}
-                    type="text"
-                    placeholder="Sin asignar"
-                    onSave={(val) => patchAlumno.mutate({ beneficio_id: val })}
-                  />
                 </div>
               </div>
             </div>

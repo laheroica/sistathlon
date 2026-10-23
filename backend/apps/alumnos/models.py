@@ -95,7 +95,10 @@ class Alumno(models.Model):
     # Beneficios (QR): UUID del sistema de beneficios en Google (hoja "Beneficios Athlon").
     # Vacío = el alumno todavía no tiene QR asignado.
     beneficio_id = models.CharField(max_length=60, blank=True, default='',
-        help_text='UUID del QR de beneficios (sistema externo en Google).')
+        help_text='(Obsoleto) id del sistema de beneficios externo en Google.')
+    # Token propio de Sistathlon para el QR de beneficios (independiente de Google)
+    beneficio_token = models.CharField(max_length=32, unique=True, null=True, blank=True,
+        help_text='Token único del QR de beneficios (lo genera Sistathlon).')
 
     # Pertenencia (espacio que gestiona al alumno)
     pertenencia = models.CharField(max_length=10, choices=Pertenencia.choices, default=Pertenencia.ATHLON)
@@ -121,6 +124,12 @@ class Alumno(models.Model):
         verbose_name = 'Alumno'
         verbose_name_plural = 'Alumnos'
         ordering = ['apellido', 'nombre']
+
+    def save(self, *args, **kwargs):
+        if not self.beneficio_token:
+            import uuid
+            self.beneficio_token = uuid.uuid4().hex
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.apellido}, {self.nombre} ({self.sede})"
@@ -208,3 +217,20 @@ class NegocioConfig(models.Model):
 
     def __str__(self):
         return f"Config: {self.nombre}"
+
+
+class Comercio(models.Model):
+    """Comercio adherido al programa de beneficios de Athlon."""
+    nombre     = models.CharField(max_length=120)
+    beneficio  = models.CharField(max_length=300, help_text='Descripción del descuento/beneficio.')
+    logo       = models.TextField(blank=True, default='', help_text='Logo del comercio. Data URI base64.')
+    orden      = models.IntegerField(default=0)
+    activo     = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['orden', 'nombre']
+        verbose_name = 'Comercio adherido'
+        verbose_name_plural = 'Comercios adheridos'
+
+    def __str__(self):
+        return self.nombre

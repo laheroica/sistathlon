@@ -1,5 +1,11 @@
 from rest_framework import serializers
-from .models import Alumno, DiscipConfig, NegocioConfig, Sede
+from .models import Alumno, DiscipConfig, NegocioConfig, Sede, Comercio
+
+
+class ComercioSerializer(serializers.ModelSerializer):
+    class Meta:
+        model  = Comercio
+        fields = ['id', 'nombre', 'beneficio', 'logo', 'orden', 'activo']
 
 
 # ── Sedes (sucursales) ──────────────────────────────────────────────────────────
@@ -26,11 +32,13 @@ class NegocioConfigSerializer(serializers.ModelSerializer):
         fields = ['nombre', 'ciudad', 'logo_claro', 'logo_oscuro', 'nombre_sede1', 'nombre_sede2']
 
 
-def qr_beneficios_url(beneficio_id):
-    """Arma el link del QR de beneficios a partir del id, o '' si no tiene."""
-    from django.conf import settings
-    bid = (beneficio_id or '').strip()
-    return f"{settings.BENEFICIOS_QR_BASE}{bid}" if bid else ''
+def qr_beneficios_url(token, request=None):
+    """Link del QR de beneficios: página propia de Sistathlon /beneficios/<token>."""
+    tok = (token or '').strip() if token else ''
+    if not tok:
+        return ''
+    path = f"/beneficios/{tok}"
+    return request.build_absolute_uri(path) if request else path
 
 
 class AlumnoListSerializer(serializers.ModelSerializer):
@@ -48,12 +56,12 @@ class AlumnoListSerializer(serializers.ModelSerializer):
             'disciplina_2', 'frecuencia_2', 'sede_2', 'horario_2',
             'tipo_precio', 'cuota_actual', 'estado', 'fecha_inicio',
             'pertenencia', 'porcentaje_athlon', 'precio_especial', 'motivo_precio_especial',
-            'beneficio_id', 'beneficio_qr_url',
+            'beneficio_token', 'beneficio_qr_url',
             'dias_hasta_vencimiento', 'ultimo_pago', 'dias_sin_pago',
         ]
 
     def get_beneficio_qr_url(self, obj):
-        return qr_beneficios_url(obj.beneficio_id)
+        return qr_beneficios_url(obj.beneficio_token, self.context.get('request'))
 
     def get_dias_hasta_vencimiento(self, obj):
         return obj.dias_hasta_vencimiento()
@@ -153,6 +161,7 @@ class AlumnoPatchSerializer(serializers.ModelSerializer):
     disciplina_2 = serializers.CharField(max_length=10, required=False, allow_blank=True)
     frecuencia_2 = serializers.CharField(max_length=10, required=False, allow_blank=True)
     dni = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    beneficio_token = serializers.CharField(read_only=True)
     beneficio_qr_url = serializers.SerializerMethodField()
 
     class Meta:
@@ -160,7 +169,7 @@ class AlumnoPatchSerializer(serializers.ModelSerializer):
         fields = [
             'dni', 'disciplina', 'frecuencia', 'horario', 'horario_combo', 'estado',
             'cuota_actual', 'combo', 'bonus_pack', 'notas',
-            'disciplina_2', 'frecuencia_2', 'sede_2', 'horario_2', 'beneficio_id', 'beneficio_qr_url',
+            'disciplina_2', 'frecuencia_2', 'sede_2', 'horario_2', 'beneficio_token', 'beneficio_qr_url',
             'pertenencia', 'porcentaje_athlon', 'precio_especial', 'motivo_precio_especial',
             'celular', 'email', 'instagram', 'nombre', 'apellido', 'sede',
         ]
@@ -187,4 +196,4 @@ class AlumnoPatchSerializer(serializers.ModelSerializer):
         return normalizar_horario(value)
 
     def get_beneficio_qr_url(self, obj):
-        return qr_beneficios_url(obj.beneficio_id)
+        return qr_beneficios_url(obj.beneficio_token, self.context.get('request'))

@@ -47,6 +47,7 @@ import MensajesPage from './pages/MensajesPage'
 import PreciosPage from './pages/PreciosPage'
 import DisciplinasPage from './pages/DisciplinasPage'
 import ConfigNegocioPage from './pages/ConfigNegocioPage'
+import BeneficiosPublicPage from './pages/BeneficiosPublicPage'
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth()
@@ -65,6 +66,8 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      {/* Página pública de beneficios (la abre el QR, sin login) */}
+      <Route path="/beneficios/:token" element={<BeneficiosPublicPage />} />
       <Route
         path="/"
         element={

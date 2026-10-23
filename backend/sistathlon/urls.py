@@ -5,6 +5,7 @@ from django.conf.urls.static import static
 from django.views.generic import TemplateView
 from django.http import JsonResponse
 from pathlib import Path
+from apps.alumnos.views import beneficios_publico
 
 
 def health(request):
@@ -27,6 +28,7 @@ class SPAView(TemplateView):
 urlpatterns = [
     path('health/', health),
     path('admin/', admin.site.urls),
+    path('api/beneficios/<str:token>/', beneficios_publico),
     path('api/auth/', include('apps.alumnos.auth_urls')),
     path('api/alumnos/', include('apps.alumnos.urls')),
     path('api/disciplinas/', include('apps.alumnos.disc_urls')),
