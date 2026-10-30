@@ -40,6 +40,7 @@ export default function NuevoAlumnoPage() {
     fecha_nacimiento: '', sede: '', fecha_inicio: new Date().toISOString().split('T')[0],
     disciplina: '', frecuencia: '', tipo_precio: 'regular', horario: '', bonus_pack: false, notas: '',
     disciplina_2: '', frecuencia_2: '', sede_2: '', horario_2: '',
+    disciplina_3: '', frecuencia_3: '', sede_3: '', horario_3: '',
     cuota_actual: 0, pertenencia: 'athlon', porcentaje_athlon: 100, precio_especial: false, motivo_precio_especial: '',
   })
   const [cuotaInfo, setCuotaInfo]     = useState(null)
@@ -332,58 +333,68 @@ export default function NuevoAlumnoPage() {
               </div>
             </div>
 
-            {/* Segunda actividad (opcional) */}
-            <div className="border-t border-dark-border pt-3">
-              <label className="block text-xs text-dark-muted mb-1.5">Segunda actividad (opcional)</label>
-              <div className="grid grid-cols-3 gap-2">
-                {[{ value: '', label: 'Ninguna' }, ...DISCIPLINAS].map(({ value, label }) => (
-                  <button
-                    key={value || 'none'}
-                    type="button"
-                    onClick={() => {
-                      set('disciplina_2', value)
-                      if (!value) { set('frecuencia_2', ''); set('sede_2', ''); set('horario_2', '') }
-                      else {
-                        const opts = FRECUENCIAS[value] || []
-                        set('frecuencia_2', opts.length === 1 ? opts[0].value : '')
-                        if (!form.sede_2) set('sede_2', form.sede)
-                      }
-                    }}
-                    className={clsx(
-                      'py-2 px-3 rounded-lg text-sm border transition-colors',
-                      form.disciplina_2 === value
-                        ? 'border-purple-500 bg-purple-500/20 text-purple-300 font-medium'
-                        : 'border-dark-border text-dark-muted hover:border-dark-text'
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {form.disciplina_2 && (
-                <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs text-dark-muted mb-1">Sede</label>
-                    <select className="input" value={form.sede_2} onChange={(e) => set('sede_2', e.target.value)}>
-                      {sedeOptions.map(s => <option key={s.val} value={s.val}>{s.label}</option>)}
-                    </select>
+            {/* Actividades adicionales (opcionales): hasta 3 disciplinas */}
+            {[
+              { n: '2', titulo: 'Segunda actividad (opcional)' },
+              { n: '3', titulo: 'Tercera actividad (opcional)' },
+            ].map(({ n, titulo }) => {
+              const fDisc = `disciplina_${n}`, fFrec = `frecuencia_${n}`, fSede = `sede_${n}`, fHor = `horario_${n}`
+              // La 3ra actividad solo se ofrece si ya se eligió una 2da
+              if (n === '3' && !form.disciplina_2) return null
+              return (
+                <div key={n} className="border-t border-dark-border pt-3">
+                  <label className="block text-xs text-dark-muted mb-1.5">{titulo}</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[{ value: '', label: 'Ninguna' }, ...DISCIPLINAS].map(({ value, label }) => (
+                      <button
+                        key={value || 'none'}
+                        type="button"
+                        onClick={() => {
+                          set(fDisc, value)
+                          if (!value) { set(fFrec, ''); set(fSede, ''); set(fHor, '') }
+                          else {
+                            const opts = FRECUENCIAS[value] || []
+                            set(fFrec, opts.length === 1 ? opts[0].value : '')
+                            if (!form[fSede]) set(fSede, form.sede)
+                          }
+                        }}
+                        className={clsx(
+                          'py-2 px-3 rounded-lg text-sm border transition-colors',
+                          form[fDisc] === value
+                            ? 'border-purple-500 bg-purple-500/20 text-purple-300 font-medium'
+                            : 'border-dark-border text-dark-muted hover:border-dark-text'
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
-                  <div>
-                    <label className="block text-xs text-dark-muted mb-1">Frecuencia</label>
-                    <select className="input" value={form.frecuencia_2} onChange={(e) => set('frecuencia_2', e.target.value)}>
-                      <option value="">—</option>
-                      {(FRECUENCIAS[form.disciplina_2] || []).map(({ value, label }) => (
-                        <option key={value} value={value}>{label}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs text-dark-muted mb-1">Horario</label>
-                    <input className="input" placeholder="ej: 19hs" value={form.horario_2} onChange={(e) => set('horario_2', e.target.value)} />
-                  </div>
+                  {form[fDisc] && (
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs text-dark-muted mb-1">Sede</label>
+                        <select className="input" value={form[fSede]} onChange={(e) => set(fSede, e.target.value)}>
+                          {sedeOptions.map(s => <option key={s.val} value={s.val}>{s.label}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-dark-muted mb-1">Frecuencia</label>
+                        <select className="input" value={form[fFrec]} onChange={(e) => set(fFrec, e.target.value)}>
+                          <option value="">—</option>
+                          {(FRECUENCIAS[form[fDisc]] || []).map(({ value, label }) => (
+                            <option key={value} value={value}>{label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-dark-muted mb-1">Horario</label>
+                        <input className="input" placeholder="ej: 19hs" value={form[fHor]} onChange={(e) => set(fHor, e.target.value)} />
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              )
+            })}
 
             {/* Precio especial */}
             <div className="space-y-2">

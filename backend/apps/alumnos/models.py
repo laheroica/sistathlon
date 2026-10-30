@@ -85,12 +85,16 @@ class Alumno(models.Model):
     horario_combo = models.CharField(max_length=20, blank=True,
         help_text='Horario de la disciplina combo (ej: Hyrox). Solo aplica cuando combo != ""')
 
-    # Segunda actividad (opcional): permite que un alumno haga otra disciplina,
-    # incluso en otra sede (ej. Funcional en la 24 + Hyrox en la 107).
+    # Actividades adicionales (opcionales): permiten que un alumno combine hasta
+    # 3 disciplinas, incluso en otras sedes (ej. Funcional en la 24 + Hyrox en la 107).
     disciplina_2 = models.CharField(max_length=5, blank=True, default='', choices=Disciplina.choices)
     frecuencia_2 = models.CharField(max_length=10, blank=True, default='', choices=Frecuencia.choices)
     sede_2       = models.CharField(max_length=10, blank=True, default='')  # código de Sede; puede diferir de sede
     horario_2    = models.CharField(max_length=20, blank=True, default='')
+    disciplina_3 = models.CharField(max_length=5, blank=True, default='', choices=Disciplina.choices)
+    frecuencia_3 = models.CharField(max_length=10, blank=True, default='', choices=Frecuencia.choices)
+    sede_3       = models.CharField(max_length=10, blank=True, default='')
+    horario_3    = models.CharField(max_length=20, blank=True, default='')
 
     # Beneficios (QR): UUID del sistema de beneficios en Google (hoja "Beneficios Athlon").
     # Vacío = el alumno todavía no tiene QR asignado.

@@ -340,6 +340,12 @@ function AlumnoRow({ alumno, onPago, onMensaje, esImpago, badgeMap = DISC_BADGE,
               +{labelMap[alumno.disciplina_2] || alumno.disciplina_2}
             </span>
           )}
+          {alumno.disciplina_3 && (
+            <span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-purple-900/50 text-purple-200"
+              title={`También hace ${labelMap[alumno.disciplina_3] || alumno.disciplina_3}${alumno.sede_3 ? ' en sede ' + alumno.sede_3 : ''}`}>
+              +{labelMap[alumno.disciplina_3] || alumno.disciplina_3}
+            </span>
+          )}
           {alumno.bonus_pack && (
             <span className="text-xs bg-sky-900/70 text-sky-200 px-1.5 py-0.5 rounded-md">+Bonus</span>
           )}
@@ -524,6 +530,7 @@ export default function AlumnosPage() {
     ;(data || []).forEach(a => {
       map[a.disciplina] = (map[a.disciplina] || 0) + 1
       if (a.disciplina_2) map[a.disciplina_2] = (map[a.disciplina_2] || 0) + 1
+      if (a.disciplina_3) map[a.disciplina_3] = (map[a.disciplina_3] || 0) + 1
     })
     // Primero los del orden conocido, luego cualquier extra no conocido
     const conocidas = discOrder.filter(d => map[d]).map(d => ({ disc: d, count: map[d] }))
@@ -538,6 +545,7 @@ export default function AlumnosPage() {
     ;(data || []).forEach(a => {
       if (a.disciplina === discFilter && a.frecuencia) map[a.frecuencia] = (map[a.frecuencia] || 0) + 1
       else if (a.disciplina_2 === discFilter && a.frecuencia_2) map[a.frecuencia_2] = (map[a.frecuencia_2] || 0) + 1
+      else if (a.disciplina_3 === discFilter && a.frecuencia_3) map[a.frecuencia_3] = (map[a.frecuencia_3] || 0) + 1
     })
     return FREQ_ORDER.filter(f => map[f]).map(f => ({ freq: f, count: map[f] }))
   }, [data, discFilter])
@@ -548,10 +556,11 @@ export default function AlumnosPage() {
     if (discFilter) {
       const enPrincipal = a.disciplina === discFilter
       const enSegunda   = a.disciplina_2 === discFilter
-      if (!enPrincipal && !enSegunda) return false
+      const enTercera   = a.disciplina_3 === discFilter
+      if (!enPrincipal && !enSegunda && !enTercera) return false
       // La frecuencia relevante depende de por cuál actividad matchea
       if (freqFilter) {
-        const freqOk = (enPrincipal && a.frecuencia === freqFilter) || (enSegunda && a.frecuencia_2 === freqFilter)
+        const freqOk = (enPrincipal && a.frecuencia === freqFilter) || (enSegunda && a.frecuencia_2 === freqFilter) || (enTercera && a.frecuencia_3 === freqFilter)
         if (!freqOk) return false
       }
     } else if (freqFilter && a.frecuencia !== freqFilter) {

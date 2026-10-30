@@ -54,6 +54,7 @@ class AlumnoListSerializer(serializers.ModelSerializer):
             'id', 'nombre', 'apellido', 'nombre_completo', 'celular', 'instagram',
             'sede', 'disciplina', 'frecuencia', 'combo', 'bonus_pack', 'horario', 'horario_combo',
             'disciplina_2', 'frecuencia_2', 'sede_2', 'horario_2',
+            'disciplina_3', 'frecuencia_3', 'sede_3', 'horario_3',
             'tipo_precio', 'cuota_actual', 'estado', 'fecha_inicio',
             'pertenencia', 'porcentaje_athlon', 'precio_especial', 'motivo_precio_especial',
             'beneficio_token', 'beneficio_qr_url',
@@ -123,6 +124,8 @@ class AlumnoCreateSerializer(serializers.ModelSerializer):
     frecuencia = serializers.CharField(max_length=10)
     disciplina_2 = serializers.CharField(max_length=10, required=False, allow_blank=True, default='')
     frecuencia_2 = serializers.CharField(max_length=10, required=False, allow_blank=True, default='')
+    disciplina_3 = serializers.CharField(max_length=10, required=False, allow_blank=True, default='')
+    frecuencia_3 = serializers.CharField(max_length=10, required=False, allow_blank=True, default='')
     dni = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
     celular = serializers.CharField(max_length=30, required=False, allow_blank=True, default='')
     fecha_nacimiento = serializers.DateField(required=False, allow_null=True, default=None)
@@ -133,6 +136,7 @@ class AlumnoCreateSerializer(serializers.ModelSerializer):
             'nombre', 'apellido', 'dni', 'celular', 'email', 'instagram', 'fecha_nacimiento',
             'sede', 'fecha_inicio', 'disciplina', 'frecuencia', 'combo', 'bonus_pack',
             'horario', 'horario_combo', 'disciplina_2', 'frecuencia_2', 'sede_2', 'horario_2',
+            'disciplina_3', 'frecuencia_3', 'sede_3', 'horario_3',
             'tipo_precio', 'cuota_actual', 'notas', 'beneficio_id',
             'pertenencia', 'porcentaje_athlon', 'precio_especial', 'motivo_precio_especial',
         ]
@@ -160,6 +164,8 @@ class AlumnoPatchSerializer(serializers.ModelSerializer):
     frecuencia = serializers.CharField(max_length=10, required=False)
     disciplina_2 = serializers.CharField(max_length=10, required=False, allow_blank=True)
     frecuencia_2 = serializers.CharField(max_length=10, required=False, allow_blank=True)
+    disciplina_3 = serializers.CharField(max_length=10, required=False, allow_blank=True)
+    frecuencia_3 = serializers.CharField(max_length=10, required=False, allow_blank=True)
     dni = serializers.CharField(max_length=20, required=False, allow_blank=True)
     beneficio_token = serializers.CharField(read_only=True)
     beneficio_qr_url = serializers.SerializerMethodField()
@@ -169,7 +175,8 @@ class AlumnoPatchSerializer(serializers.ModelSerializer):
         fields = [
             'dni', 'disciplina', 'frecuencia', 'horario', 'horario_combo', 'estado',
             'cuota_actual', 'combo', 'bonus_pack', 'notas',
-            'disciplina_2', 'frecuencia_2', 'sede_2', 'horario_2', 'beneficio_token', 'beneficio_qr_url',
+            'disciplina_2', 'frecuencia_2', 'sede_2', 'horario_2',
+            'disciplina_3', 'frecuencia_3', 'sede_3', 'horario_3', 'beneficio_token', 'beneficio_qr_url',
             'pertenencia', 'porcentaje_athlon', 'precio_especial', 'motivo_precio_especial',
             'celular', 'email', 'instagram', 'nombre', 'apellido', 'sede',
         ]
@@ -193,6 +200,9 @@ class AlumnoPatchSerializer(serializers.ModelSerializer):
         return normalizar_horario(value)
 
     def validate_horario_2(self, value):
+        return normalizar_horario(value)
+
+    def validate_horario_3(self, value):
         return normalizar_horario(value)
 
     def get_beneficio_qr_url(self, obj):

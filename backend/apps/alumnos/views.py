@@ -148,10 +148,10 @@ class AlumnoListView(generics.ListAPIView):
 
         if sede:
             # Incluye la segunda actividad: un alumno puede estar en dos sedes
-            qs = qs.filter(Q(sede=sede) | Q(sede_2=sede))
+            qs = qs.filter(Q(sede=sede) | Q(sede_2=sede) | Q(sede_3=sede))
         if disciplina:
             # Incluye la segunda disciplina (ej. Funcional + Hyrox)
-            qs = qs.filter(Q(disciplina=disciplina) | Q(disciplina_2=disciplina))
+            qs = qs.filter(Q(disciplina=disciplina) | Q(disciplina_2=disciplina) | Q(disciplina_3=disciplina))
         if estado:
             qs = qs.filter(estado=estado)
         if horario:

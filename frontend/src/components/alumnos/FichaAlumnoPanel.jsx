@@ -498,61 +498,71 @@ export default function FichaAlumnoPanel({ alumno: alumnoInit, open, onClose }) 
             )}
           </div>
 
-          {/* ── Segunda actividad (opcional): otra disciplina, incluso en otra sede ── */}
-          <div className="border-t border-dark-border pt-3">
-            <p className="text-xs font-semibold text-dark-muted uppercase tracking-wider mb-2">
-              Segunda actividad <span className="normal-case font-normal text-dark-muted/70">(opcional)</span>
-            </p>
-            <div className="space-y-3">
-              <div>
-                <p className="text-xs text-dark-muted mb-1.5">Disciplina</p>
-                <ChipSelector
-                  options={[{ value: '', label: 'Ninguna' }, ...Object.entries(DISC_LABEL).map(([v, l]) => ({ value: v, label: l }))]}
-                  value={alumno.disciplina_2 || ''}
-                  onChange={(v) => {
-                    setPend('disciplina_2', v)
-                    if (!v) { setPend('frecuencia_2', ''); setPend('sede_2', ''); setPend('horario_2', '') }
-                    else {
-                      if (!alumno.frecuencia_2) setPend('frecuencia_2', FRECUENCIAS[v]?.[0] || '')
-                      if (!alumno.sede_2) setPend('sede_2', alumno.sede)
-                    }
-                  }}
-                  renderLabel={(val, lbl) => (
-                    <span className={clsx(val && alumno.disciplina_2 === val && DISC_BADGE[val], 'rounded px-1')}>{lbl}</span>
+          {/* ── Actividades adicionales (opcionales): hasta 3 disciplinas, incluso en otras sedes ── */}
+          {[
+            { n: '2', titulo: 'Segunda actividad', orden: '2da' },
+            { n: '3', titulo: 'Tercera actividad', orden: '3ra' },
+          ].map(({ n, titulo, orden }) => {
+            const fDisc = `disciplina_${n}`, fFrec = `frecuencia_${n}`, fSede = `sede_${n}`, fHor = `horario_${n}`
+            // La 3ra actividad solo se ofrece si ya hay una 2da cargada
+            if (n === '3' && !alumno.disciplina_2) return null
+            return (
+              <div key={n} className="border-t border-dark-border pt-3">
+                <p className="text-xs font-semibold text-dark-muted uppercase tracking-wider mb-2">
+                  {titulo} <span className="normal-case font-normal text-dark-muted/70">(opcional)</span>
+                </p>
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-xs text-dark-muted mb-1.5">Disciplina</p>
+                    <ChipSelector
+                      options={[{ value: '', label: 'Ninguna' }, ...Object.entries(DISC_LABEL).map(([v, l]) => ({ value: v, label: l }))]}
+                      value={alumno[fDisc] || ''}
+                      onChange={(v) => {
+                        setPend(fDisc, v)
+                        if (!v) { setPend(fFrec, ''); setPend(fSede, ''); setPend(fHor, '') }
+                        else {
+                          if (!alumno[fFrec]) setPend(fFrec, FRECUENCIAS[v]?.[0] || '')
+                          if (!alumno[fSede]) setPend(fSede, alumno.sede)
+                        }
+                      }}
+                      renderLabel={(val, lbl) => (
+                        <span className={clsx(val && alumno[fDisc] === val && DISC_BADGE[val], 'rounded px-1')}>{lbl}</span>
+                      )}
+                    />
+                  </div>
+                  {alumno[fDisc] && (
+                    <>
+                      <div>
+                        <p className="text-xs text-dark-muted mb-1.5">Sede de la {orden} actividad</p>
+                        <ChipSelector
+                          options={sedeOptions.map(s => ({ value: s.val, label: s.label }))}
+                          value={alumno[fSede] || alumno.sede}
+                          onChange={(v) => setPend(fSede, v)}
+                        />
+                      </div>
+                      <div>
+                        <p className="text-xs text-dark-muted mb-1.5">Frecuencia</p>
+                        <ChipSelector
+                          options={(FRECUENCIAS[alumno[fDisc]] || ['2x','3x']).map(f => ({ value: f, label: FREQ_LABEL[f] }))}
+                          value={alumno[fFrec] || ''}
+                          onChange={(v) => setPend(fFrec, v)}
+                        />
+                      </div>
+                      <div>
+                        <p className="text-xs text-dark-muted mb-1.5">Horario</p>
+                        <input
+                          className="input w-32 text-sm"
+                          placeholder="ej: 19:00"
+                          value={alumno[fHor] || ''}
+                          onChange={(e) => setPend(fHor, e.target.value)}
+                        />
+                      </div>
+                    </>
                   )}
-                />
+                </div>
               </div>
-              {alumno.disciplina_2 && (
-                <>
-                  <div>
-                    <p className="text-xs text-dark-muted mb-1.5">Sede de la 2da actividad</p>
-                    <ChipSelector
-                      options={sedeOptions.map(s => ({ value: s.val, label: s.label }))}
-                      value={alumno.sede_2 || alumno.sede}
-                      onChange={(v) => setPend('sede_2', v)}
-                    />
-                  </div>
-                  <div>
-                    <p className="text-xs text-dark-muted mb-1.5">Frecuencia</p>
-                    <ChipSelector
-                      options={(FRECUENCIAS[alumno.disciplina_2] || ['2x','3x']).map(f => ({ value: f, label: FREQ_LABEL[f] }))}
-                      value={alumno.frecuencia_2 || ''}
-                      onChange={(v) => setPend('frecuencia_2', v)}
-                    />
-                  </div>
-                  <div>
-                    <p className="text-xs text-dark-muted mb-1.5">Horario</p>
-                    <input
-                      className="input w-32 text-sm"
-                      placeholder="ej: 19:00"
-                      value={alumno.horario_2 || ''}
-                      onChange={(e) => setPend('horario_2', e.target.value)}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
+            )
+          })}
 
           {/* Botón guardar actividad */}
           {hayPendiente && (

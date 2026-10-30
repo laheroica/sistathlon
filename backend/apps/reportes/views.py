@@ -161,10 +161,14 @@ def personalizado(request):
         for a in alumnos:
             sede = a.sede
             horario = getattr(a, campo_horario, '') or ''
-            # Si aparece en este grupo por su 2da actividad, mostrar sus datos secundarios
-            if disc_cod and a.disciplina != disc_cod and a.disciplina_2 == disc_cod:
-                sede = a.sede_2 or a.sede
-                horario = a.horario_2 or ''
+            # Si aparece en este grupo por una actividad adicional, mostrar sus datos
+            if disc_cod and a.disciplina != disc_cod:
+                if a.disciplina_2 == disc_cod:
+                    sede = a.sede_2 or a.sede
+                    horario = a.horario_2 or ''
+                elif a.disciplina_3 == disc_cod:
+                    sede = a.sede_3 or a.sede
+                    horario = a.horario_3 or ''
             out.append({
                 'id': a.id,
                 'nombre': a.nombre_completo,
@@ -177,7 +181,7 @@ def personalizado(request):
     # Grupos "puros": disciplina seleccionada (principal o 2da actividad), sin
     # combo, solo quienes pagaron el mes
     for cod in codigos:
-        qs = base_qs.filter(Q(disciplina=cod) | Q(disciplina_2=cod)).filter(combo='', id__in=pagadores_ids)
+        qs = base_qs.filter(Q(disciplina=cod) | Q(disciplina_2=cod) | Q(disciplina_3=cod)).filter(combo='', id__in=pagadores_ids)
         ids = list(qs.values_list('id', flat=True))
         if ids:
             ids_totales.update(ids)
@@ -423,28 +427,27 @@ def anual(request):
     # con dos disciplinas suma en ambas, y con dos sedes suma en ambas.
     from collections import Counter
 
-    def contar(qs_values, campo, campo_2):
+    def contar(qs_values, *campos):
         c = Counter()
         for row in qs_values:
-            if row[campo]:
-                c[row[campo]] += 1
-            if row.get(campo_2):
-                c[row[campo_2]] += 1
+            for campo in campos:
+                if row.get(campo):
+                    c[row[campo]] += 1
         return c
 
     activos_vals = list(
         Alumno.objects.filter(id__in=pagadores_ids)
-        .values('disciplina', 'disciplina_2', 'sede', 'sede_2')
+        .values('disciplina', 'disciplina_2', 'disciplina_3', 'sede', 'sede_2', 'sede_3')
     )
-    disc_c = contar(activos_vals, 'disciplina', 'disciplina_2')
-    sede_c = contar(activos_vals, 'sede', 'sede_2')
+    disc_c = contar(activos_vals, 'disciplina', 'disciplina_2', 'disciplina_3')
+    sede_c = contar(activos_vals, 'sede', 'sede_2', 'sede_3')
     por_disciplina = [{'disciplina': k, 'cant': v} for k, v in disc_c.most_common()]
     por_sede       = [{'sede': k, 'cant': v} for k, v in sede_c.most_common()]
 
     # Histórico: todos los alumnos que alguna vez pasaron por el gym
     hist_c = contar(
-        Alumno.objects.values('disciplina', 'disciplina_2'),
-        'disciplina', 'disciplina_2',
+        Alumno.objects.values('disciplina', 'disciplina_2', 'disciplina_3'),
+        'disciplina', 'disciplina_2', 'disciplina_3',
     )
     por_disciplina_historico = [{'disciplina': k, 'cant': v} for k, v in hist_c.most_common()]
 
