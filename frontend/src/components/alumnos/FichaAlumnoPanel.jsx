@@ -308,7 +308,7 @@ export default function FichaAlumnoPanel({ alumno: alumnoInit, open, onClose }) 
                 <div className="flex-1 min-w-0 space-y-2">
                   <p className="text-xs text-dark-muted">El alumno presenta este QR en los comercios adheridos. Sus beneficios se activan solos si está al día.</p>
                   <div className="flex flex-wrap gap-2">
-                    <a href={img(400)} target="_blank" rel="noreferrer"
+                    <a href={img(300)} target="_blank" rel="noreferrer"
                       className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-dark-border bg-dark-bg text-dark-muted hover:text-dark-text transition-colors">
                       <Download size={13} /> Descargar
                     </a>
