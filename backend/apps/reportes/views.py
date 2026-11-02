@@ -176,6 +176,9 @@ def personalizado(request):
                 'horario': horario,
                 'monto_pagado': float(pagos_por_alumno.get(a.id, 0)),
             })
+        # Ordenar por horario (HH:MM -> alfabetico = cronologico); los que no
+        # tienen horario cargado van al final. Desempate por nombre.
+        out.sort(key=lambda r: (r['horario'] == '', r['horario'], r['nombre'].lower()))
         return out
 
     # Grupos "puros": disciplina seleccionada (principal o 2da actividad), sin
