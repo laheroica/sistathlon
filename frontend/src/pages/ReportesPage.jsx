@@ -6,10 +6,11 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ReferenceLine, ResponsiveContainer,
 } from 'recharts'
-import { TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Search } from 'lucide-react'
+import { TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Search, FileDown } from 'lucide-react'
 import clsx from 'clsx'
 import api from '../lib/api'
 import { money } from '../lib/format'
+import { abrirListadoDisciplinaPDF } from '../lib/listadoDisciplinaPDF'
 import { useAuth } from '../context/AuthContext'
 import MesDetallePanel from '../components/reportes/MesDetallePanel'
 import { useNegocio } from '../hooks/useNegocio'
@@ -95,7 +96,7 @@ function mesActualKey() {
 }
 
 function ReportePersonalizado() {
-  const { sedeOptions } = useNegocio()
+  const { sedeOptions, sedeLabels, brandingPDF } = useNegocio()
   const [sede, setSede] = useState('')
   const [mes, setMes]   = useState(mesActualKey())
   const [seleccionadas, setSeleccionadas] = useState([])
@@ -167,16 +168,26 @@ function ReportePersonalizado() {
               const abierto = grupoAbierto === i
               return (
                 <div key={i} className="bg-dark-bg rounded-lg overflow-hidden">
-                  <button
-                    onClick={() => setGrupoAbierto(abierto ? null : i)}
-                    className="w-full flex items-center justify-between text-sm px-3 py-2 hover:bg-dark-border/30 transition-colors"
-                  >
-                    <span className="text-dark-text flex items-center gap-2">
-                      {abierto ? <ChevronUp size={14} className="text-dark-muted" /> : <ChevronDown size={14} className="text-dark-muted" />}
-                      {g.label} {g.tipo === 'combo' && <span className="text-dark-muted text-xs">(combo)</span>}
-                    </span>
-                    <span className="font-semibold text-dark-text">{g.cantidad} alumnos</span>
-                  </button>
+                  <div className="w-full flex items-center text-sm hover:bg-dark-border/30 transition-colors">
+                    <button
+                      onClick={() => setGrupoAbierto(abierto ? null : i)}
+                      className="flex-1 flex items-center justify-between px-3 py-2 min-w-0"
+                    >
+                      <span className="text-dark-text flex items-center gap-2 min-w-0">
+                        {abierto ? <ChevronUp size={14} className="text-dark-muted shrink-0" /> : <ChevronDown size={14} className="text-dark-muted shrink-0" />}
+                        <span className="truncate">{g.label} {g.tipo === 'combo' && <span className="text-dark-muted text-xs">(combo)</span>}</span>
+                      </span>
+                      <span className="font-semibold text-dark-text whitespace-nowrap ml-3">{g.cantidad} alumnos</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => abrirListadoDisciplinaPDF(g, { mesKey: mes, branding: brandingPDF, sedeLabels })}
+                      title="Exportar este listado a PDF"
+                      className="shrink-0 flex items-center gap-1.5 text-xs px-3 py-2 mr-1 text-indigo-300 hover:text-indigo-200 hover:bg-indigo-500/10 rounded-lg transition-colors"
+                    >
+                      <FileDown size={14} /> PDF
+                    </button>
+                  </div>
                   {abierto && (
                     <div className="border-t border-dark-border px-3 py-2">
                       {g.alumnos.length === 0 ? (
