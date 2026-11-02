@@ -9,6 +9,7 @@ import {
 import { TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Search } from 'lucide-react'
 import clsx from 'clsx'
 import api from '../lib/api'
+import { money } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
 import MesDetallePanel from '../components/reportes/MesDetallePanel'
 import { useNegocio } from '../hooks/useNegocio'
@@ -190,7 +191,7 @@ function ReportePersonalizado() {
                                   Sede {a.sede}{a.horario ? ` | ${a.horario}` : ''}
                                 </span>
                                 <span className={clsx('font-medium', a.monto_pagado > 0 ? 'text-green-400' : 'text-dark-muted')}>
-                                  {a.monto_pagado > 0 ? fmtMoney(a.monto_pagado) : 'Sin pago'}
+                                  {a.monto_pagado > 0 ? money(a.monto_pagado) : 'Sin pago'}
                                 </span>
                               </div>
                             </div>
@@ -210,7 +211,7 @@ function ReportePersonalizado() {
             </div>
             <div className="bg-dark-bg rounded-xl p-4 text-center">
               <p className="text-xs text-dark-muted mb-1">Total cobrado</p>
-              <p className="text-xl font-bold text-green-400">{fmtMoney(totalCobrado)}</p>
+              <p className="text-xl font-bold text-green-400">{money(totalCobrado)}</p>
             </div>
           </div>
         </>
