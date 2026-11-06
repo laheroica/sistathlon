@@ -52,6 +52,14 @@ export default function LiquidacionesPage() {
   const SEDES = [{ val: '', label: 'Ambas' }, ...sedeOptions]
   const codes = sedeOptions.map(o => o.val)
 
+  // Corte para "acumulado": si el mes que estoy mirando ya venció, corto al
+  // último día de ese mes (muestra lo que ganó, sin proyección). Si es el mes
+  // en curso (o futuro), corto en HOY (acumulado en vivo).
+  const esMesPasado = year < hoy.getFullYear() || (year === hoy.getFullYear() && month < hoy.getMonth() + 1)
+  const cutoff = esMesPasado
+    ? `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`
+    : HOY
+
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['liquidaciones-preview', mes],
     queryFn:  () => api.get('/liquidaciones/preview/', { params: { mes } }).then(r => r.data),
@@ -78,10 +86,10 @@ export default function LiquidacionesPage() {
   const profes = useMemo(() => {
     if (!sede) return todosLos
     return todosLos.filter(p =>
-      (p.clases ?? []).some(c => c.sede === sede && c.fecha <= HOY) ||
-      montoAcumulado(p, sede, codes) > 0   // fijos/mixtos sin clases (ej. sueldo del dueño)
+      (p.clases ?? []).some(c => c.sede === sede && c.fecha <= cutoff) ||
+      montoAcumulado(p, sede, codes, cutoff) > 0   // fijos/mixtos sin clases (ej. sueldo del dueño)
     )
-  }, [todosLos, sede, codes])
+  }, [todosLos, sede, codes, cutoff])
 
   const pendientes  = profes.filter(p => !p.confirmada)
   const confirmadas = profes.filter(p => p.confirmada && !p.pagada)
@@ -90,10 +98,10 @@ export default function LiquidacionesPage() {
   const acumPorSede = useMemo(
     () => sedeOptions.map(o => ({
       ...o,
-      acum: todosLos.reduce((s, p) => s + montoAcumulado(p, o.val, codes), 0),
+      acum: todosLos.reduce((s, p) => s + montoAcumulado(p, o.val, codes, cutoff), 0),
       proy: todosLos.reduce((s, p) => s + montoProyectado(p, o.val, codes), 0),
     })),
-    [todosLos, sedeOptions, codes]
+    [todosLos, sedeOptions, codes, cutoff]
   )
   const acumTotal = acumPorSede.reduce((s, x) => s + x.acum, 0)
   const proyTotal = acumPorSede.reduce((s, x) => s + x.proy, 0)
@@ -253,7 +261,7 @@ export default function LiquidacionesPage() {
           {pendientes.length > 0 && (
             <>
               <p className="text-xs text-dark-muted uppercase tracking-wider font-semibold px-1 pt-1">Pendientes de confirmar</p>
-              {pendientes.map(p => <ProfeRow key={p.profe_id} profe={p} sede={sede} onVer={() => setPanel(p)} />)}
+              {pendientes.map(p => <ProfeRow key={p.profe_id} profe={p} sede={sede} cutoff={cutoff} onVer={() => setPanel(p)} />)}
             </>
           )}
           {confirmadas.length > 0 && (
@@ -264,7 +272,7 @@ export default function LiquidacionesPage() {
                   {money(confirmadas.reduce((s, p) => s + p.monto_final, 0))}
                 </p>
               </div>
-              {confirmadas.map(p => <ProfeRow key={p.profe_id} profe={p} sede={sede} onVer={() => setPanel(p)} />)}
+              {confirmadas.map(p => <ProfeRow key={p.profe_id} profe={p} sede={sede} cutoff={cutoff} onVer={() => setPanel(p)} />)}
             </>
           )}
           {pagadas.length > 0 && (
@@ -275,7 +283,7 @@ export default function LiquidacionesPage() {
                   {money(pagadas.reduce((s, p) => s + p.monto_final, 0))}
                 </p>
               </div>
-              {pagadas.map(p => <ProfeRow key={p.profe_id} profe={p} sede={sede} onVer={() => setPanel(p)} />)}
+              {pagadas.map(p => <ProfeRow key={p.profe_id} profe={p} sede={sede} cutoff={cutoff} onVer={() => setPanel(p)} />)}
             </>
           )}
         </div>
@@ -286,6 +294,7 @@ export default function LiquidacionesPage() {
           profe={panel}
           mes={mes}
           mesLabel={`${MESES_ES[month - 1]} ${year}`}
+          cutoff={cutoff}
           onClose={() => setPanel(null)}
           onSaved={() => { refetch(); setPanel(null) }}
         />
@@ -309,18 +318,18 @@ export default function LiquidacionesPage() {
 }
 
 // ── Fila de profe ─────────────────────────────────────────────────────────────
-function ProfeRow({ profe: p, sede, onVer }) {
+function ProfeRow({ profe: p, sede, cutoff = HOY, onVer }) {
   const { sedeOptions } = useNegocio()
   const codes = sedeOptions.map(o => o.val)
   const clases      = p.clases ?? []
-  const dadas       = clases.filter(c => c.fecha <= HOY)
-  const proyectadas = clases.filter(c => c.fecha >  HOY)
+  const dadas       = clases.filter(c => c.fecha <= cutoff)
+  const proyectadas = clases.filter(c => c.fecha >  cutoff)
 
-  // Datos por sede: horas dadas, acumulado hasta hoy y proyección a fin de mes
+  // Datos por sede: horas dadas, acumulado hasta el corte y proyección a fin de mes
   const porSede = sedeOptions.map(o => ({
     val: o.val, label: o.val, color: o.color,
     horas: dadas.filter(c => c.sede === o.val).length,
-    acum:  montoAcumulado(p, o.val, codes),
+    acum:  montoAcumulado(p, o.val, codes, cutoff),
     proy:  montoProyectado(p, o.val, codes),
   }))
   const acumTotal = porSede.reduce((s, x) => s + x.acum, 0)
@@ -398,7 +407,7 @@ function ProfeRow({ profe: p, sede, onVer }) {
         <div className="flex items-center gap-3 flex-shrink-0">
           <div className="text-right">
             <p className="text-base font-bold text-dark-text">{money(acumTotal)}</p>
-            {p.confirmada && (
+            {p.confirmada && Math.round(p.monto_final) !== Math.round(acumTotal) && (
               <p className="text-xs text-green-400">Confirmado: {money(p.monto_final)}</p>
             )}
           </div>

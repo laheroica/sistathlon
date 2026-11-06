@@ -13,15 +13,17 @@ const DISC_COLOR_FB = { CF: '#3b82f6', HF: '#22c55e', HX: '#eab308', FB: '#f9731
 
 const HOY = new Date().toISOString().slice(0, 10)   // 'YYYY-MM-DD'
 
-export default function LiquidacionPanel({ profe: p, mes, mesLabel, onClose, onSaved }) {
+export default function LiquidacionPanel({ profe: p, mes, mesLabel, cutoff = HOY, onClose, onSaved }) {
   const { labelMap: apiLabelMap, colorMap: apiColorMap } = useDisciplinas()
   const { brandingPDF, sedeOptions } = useNegocio()
   const DISC_LABEL = { ...DISC_LABEL_FB, ...apiLabelMap }
   const DISC_COLOR = { ...DISC_COLOR_FB, ...apiColorMap }
 
+  // Corte para separar "dadas" de "a dar": HOY en el mes en curso; en un mes
+  // ya vencido es el último día de ese mes (todo cuenta como dado).
   const clases       = p.clases ?? []
-  const dadas        = clases.filter(c => c.fecha <= HOY)
-  const proyectadas  = clases.filter(c => c.fecha >  HOY)
+  const dadas        = clases.filter(c => c.fecha <= cutoff)
+  const proyectadas  = clases.filter(c => c.fecha >  cutoff)
 
   // Montos reales (solo clases dadas)
   const montoDado = p.tipo_liquidacion === 'hora'

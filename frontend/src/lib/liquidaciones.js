@@ -28,10 +28,15 @@ function montoFijo(p, sede, incluir, codes) {
   return p.monto_calculado * fraccionFijaSinClases(p.sede, sede, codes)
 }
 
-/** Monto acumulado hasta hoy para un profe, opcionalmente filtrado por sede. */
-export function montoAcumulado(p, sede, codes = ['107', '24']) {
-  if (esMontoFijo(p)) return montoFijo(p, sede, c => c.fecha <= HOY, codes)
-  const dadas = (p.clases ?? []).filter(c => c.fecha <= HOY)
+/**
+ * Monto acumulado hasta la fecha de corte para un profe, opcionalmente
+ * filtrado por sede. El corte es HOY para el mes en curso, pero para un mes
+ * ya vencido se pasa el último día de ese mes: así cuenta todo lo que dio en
+ * el mes (lo que efectivamente ganó), sin "proyección".
+ */
+export function montoAcumulado(p, sede, codes = ['107', '24'], cutoff = HOY) {
+  if (esMontoFijo(p)) return montoFijo(p, sede, c => c.fecha <= cutoff, codes)
+  const dadas = (p.clases ?? []).filter(c => c.fecha <= cutoff)
   const n = sede ? dadas.filter(c => c.sede === sede).length : dadas.length
   if (n === 0) return 0
   if (p.tipo_liquidacion === 'hora') return n * p.valor_hora
