@@ -68,6 +68,7 @@ export default function HorariosPage() {
   const [lunes,  setLunes]  = useState(() => lunesDe(new Date()))
   const [panel,  setPanel]  = useState(null)
   const [modPanel, setModPanel] = useState(null)  // { horario, fecha } | null
+  const [bajaModal, setBajaModal] = useState(null) // horario a dar de baja | null
 
   // Disciplinas dinámicas
   const { discs, labelMap: apiLabelMap, colorMap: apiColorMap } = useDisciplinas()
@@ -423,7 +424,7 @@ export default function HorariosPage() {
                                 discLabel={DISC_LABEL}
                                 discColor={DISC_COLOR}
                                 onEdit={() => setPanel({ horario: h })}
-                                onDelete={() => eliminarMaestro(h.id)}
+                                onDelete={() => setBajaModal(h)}
                               />
                             ))
                           )}
@@ -476,6 +477,101 @@ export default function HorariosPage() {
           onSaved={() => { invalidate(); setModPanel(null) }}
         />
       )}
+      {bajaModal && (
+        <BajaMaestroModal
+          horario={bajaModal}
+          defaultDesde={`${lunes.getFullYear()}-${String(lunes.getMonth()+1).padStart(2,'0')}-01`}
+          discLabel={DISC_LABEL}
+          onClose={() => setBajaModal(null)}
+          onDone={() => { invalidate(); setBajaModal(null) }}
+        />
+      )}
+    </div>
+  )
+}
+
+// ── Modal: dar de baja una clase de la grilla ───────────────────────────────────
+function BajaMaestroModal({ horario: h, defaultDesde, discLabel = DISC_LABEL_FB, onClose, onDone }) {
+  const diaLabel = (DIAS_SEMANA.find(d => d.val === h.dia)?.label) || h.dia
+  // Opciones de mes: desde el mes actual hasta +9
+  const opciones = useMemo(() => {
+    const hoy = new Date()
+    const start = new Date(hoy.getFullYear(), hoy.getMonth(), 1)
+    const arr = []
+    for (let i = 0; i < 10; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth() + i, 1)
+      arr.push({
+        iso: `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`,
+        label: `${MESES_ES[d.getMonth()]} ${d.getFullYear()}`,
+      })
+    }
+    return arr
+  }, [])
+  const defaultSel = opciones.some(o => o.iso === defaultDesde) ? defaultDesde : opciones[0].iso
+  const [desde, setDesde] = useState(defaultSel)
+  const [busy, setBusy]   = useState(false)
+  const [err, setErr]     = useState('')
+  const labelMes = opciones.find(o => o.iso === desde)?.label || desde
+
+  async function apagar() {
+    setBusy(true); setErr('')
+    try {
+      await api.post(`/horarios/maestro/${h.id}/apagar/`, { desde })
+      onDone()
+    } catch (e) {
+      setErr('No se pudo apagar. Probá de nuevo.'); setBusy(false)
+    }
+  }
+
+  async function borrarTodo() {
+    if (!confirm('⚠️ Esto borra la clase de TODA la historia (incluso meses pasados). Las horas ya dadas dejarían de contarse. ¿Seguro? Usá esto solo si la cargaste por error.')) return
+    setBusy(true); setErr('')
+    try {
+      await api.delete(`/horarios/maestro/${h.id}/`)
+      onDone()
+    } catch (e) {
+      setErr('No se pudo borrar. Probá de nuevo.'); setBusy(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
+      <div className="bg-dark-surface border border-dark-border rounded-2xl w-full max-w-sm p-5 space-y-4" onClick={e => e.stopPropagation()}>
+        <div>
+          <h3 className="text-base font-bold text-dark-text">Dar de baja una clase</h3>
+          <p className="text-sm text-dark-muted mt-0.5">
+            {(discLabel[h.disciplina] || h.disciplina)} · {diaLabel} {h.hora_str}
+            {h.profe_nombre ? ` · ${h.profe_nombre}` : ''}
+          </p>
+        </div>
+
+        <div>
+          <label className="block text-xs text-dark-muted mb-1">Apagar a partir de</label>
+          <select className="input w-full" value={desde} onChange={e => setDesde(e.target.value)}>
+            {opciones.map(o => <option key={o.iso} value={o.iso}>{o.label}</option>)}
+          </select>
+          <p className="text-xs text-dark-muted mt-1.5">
+            Se mantienen los meses anteriores (las horas ya dadas se siguen contando). Desde <span className="text-dark-text font-medium">{labelMes}</span> la clase no aparece más.
+          </p>
+        </div>
+
+        {err && <p className="text-xs text-red-400">{err}</p>}
+
+        <div className="flex justify-end gap-2 pt-1">
+          <button onClick={onClose} className="btn-ghost text-sm px-3 py-1.5">Cancelar</button>
+          <button onClick={apagar} disabled={busy}
+            className="bg-indigo-600 hover:bg-indigo-500 text-white text-sm px-3 py-1.5 rounded-lg disabled:opacity-50">
+            Apagar desde {labelMes}
+          </button>
+        </div>
+
+        <div className="pt-2 border-t border-dark-border">
+          <button onClick={borrarTodo} disabled={busy}
+            className="text-xs text-dark-muted hover:text-red-400 transition-colors disabled:opacity-50">
+            Borrar de todo el historial (la cargué por error)
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

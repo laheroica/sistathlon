@@ -71,23 +71,63 @@ class HorarioMaestroListCreateView(generics.ListCreateAPIView):
         sede = self.request.query_params.get('sede')
         if sede:
             qs = qs.filter(sede=sede)
-        activo = self.request.query_params.get('activo')
-        if activo == 'true':
-            qs = qs.filter(activo=True)
 
-        # Devolver solo la versión vigente por slot (la de mayor fecha_desde)
+        # Primero resolver la versión vigente por slot (la de mayor fecha_desde),
+        # incluyendo las inactivas, para que una baja versionada "tape" a la
+        # versión activa anterior (si no, la clase apagada seguiría apareciendo).
         todos = list(qs.order_by('fecha_desde'))
         vigentes = {}
         for m in todos:
             key = (m.sede, m.dia, m.hora, m.disciplina)
             vigentes[key] = m   # el último (más reciente) sobrescribe
-        return list(vigentes.values())
+        result = list(vigentes.values())
+
+        # Recién ahora filtrar por activo: si la versión vigente está apagada,
+        # no se muestra en la grilla.
+        if self.request.query_params.get('activo') == 'true':
+            result = [m for m in result if m.activo]
+        return result
 
 
 class HorarioMaestroDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class   = HorarioMaestroSerializer
     permission_classes = [IsAuthenticated]
     queryset           = HorarioMaestro.objects.select_related('profe').all()
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def apagar_maestro(request, pk):
+    """Da de baja una clase de la grilla SIN borrar el historial.
+
+    Crea (o actualiza) una versión INACTIVA desde el 1° del mes indicado
+    (body: {"desde": "YYYY-MM-DD"}; por defecto, el mes que viene). Los meses
+    anteriores la siguen contando para las liquidaciones; desde ese mes queda
+    apagada. Es la alternativa segura al DELETE, que borra toda la historia.
+    """
+    try:
+        base = HorarioMaestro.objects.get(pk=pk)
+    except HorarioMaestro.DoesNotExist:
+        return Response({'error': 'La clase no existe.'}, status=status.HTTP_404_NOT_FOUND)
+
+    desde_str = request.data.get('desde')
+    if desde_str:
+        try:
+            desde = date.fromisoformat(desde_str)
+        except ValueError:
+            return Response({'error': 'Fecha inválida.'}, status=status.HTTP_400_BAD_REQUEST)
+    else:
+        hoy = date.today()
+        desde = date(hoy.year + (1 if hoy.month == 12 else 0),
+                     1 if hoy.month == 12 else hoy.month + 1, 1)
+    desde = desde.replace(day=1)  # siempre el primer día del mes
+
+    obj, created = HorarioMaestro.objects.update_or_create(
+        sede=base.sede, dia=base.dia, hora=base.hora,
+        disciplina=base.disciplina, fecha_desde=desde,
+        defaults={'profe': base.profe, 'capacidad_max': base.capacidad_max, 'activo': False},
+    )
+    return Response({'ok': True, 'desde': str(desde), 'created': created})
 
 
 class HorarioRealListCreateView(generics.ListCreateAPIView):
