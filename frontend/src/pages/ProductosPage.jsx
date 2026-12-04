@@ -542,6 +542,7 @@ function NuevaVentaModal({ onClose }) {
   const [alumnoSel, setAlumnoSel]   = useState(null)
   const [compradorExt, setCompradorExt] = useState('')
   const [metodo, setMetodo]         = useState('efectivo')
+  const [pagaAhora, setPagaAhora]   = useState('')
   const [items, setItems]           = useState([{ producto_id: '', cantidad: 1 }])
   const [notas, setNotas]           = useState('')
   const [fecha, setFecha]           = useState(hoy())
@@ -566,6 +567,12 @@ function NuevaVentaModal({ onClose }) {
     }, 0)
   }, [items, productos])
 
+  const pagaNum = parseFloat(pagaAhora) || 0
+  const resto   = Math.max(total - pagaNum, 0)
+  const metodosDisponibles = esAlumno
+    ? [...METODOS, { val: 'parcial', label: 'Pago parcial' }]
+    : METODOS.filter(m => m.val !== 'cuenta_corriente')
+
   const saveMut = useMutation({
     mutationFn: (body) => api.post('/productos/ventas/', body),
     onSuccess: () => {
@@ -583,14 +590,19 @@ function NuevaVentaModal({ onClose }) {
     if (!itemsFiltrados.length) { setError('Agregá al menos un producto.'); return }
     if (esAlumno && !alumnoSel) { setError('Seleccioná un alumno.'); return }
     if (!esAlumno && !compradorExt.trim()) { setError('Ingresá el nombre del comprador.'); return }
+    if (metodo === 'parcial') {
+      if (!(pagaNum > 0)) { setError('Ingresá cuánto pagó ahora.'); return }
+      if (pagaNum >= total) { setError('Si paga el total, usá Efectivo o Transferencia.'); return }
+    }
 
     const payload = {
       fecha, sede,
-      metodo_pago: metodo,
+      metodo_pago: metodo === 'parcial' ? 'cuenta_corriente' : metodo,
       total: total.toFixed(2),
       notas,
       alumno:           esAlumno ? alumnoSel.id : null,
       comprador_nombre: !esAlumno ? compradorExt : '',
+      ...(metodo === 'parcial' ? { monto_pagado: pagaNum.toFixed(2) } : {}),
       items_write: itemsFiltrados.map(it => {
         const p = productos.find(p => String(p.id) === String(it.producto_id))
         return { producto: parseInt(it.producto_id), cantidad: parseInt(it.cantidad) || 1, precio_unitario: p ? p.precio : 0 }
@@ -622,7 +634,7 @@ function NuevaVentaModal({ onClose }) {
               Alumno registrado
             </label>
             <label className="flex items-center gap-1.5 text-sm text-dark-text cursor-pointer">
-              <input type="radio" checked={!esAlumno} onChange={() => { setEsAlumno(false); if (metodo === 'cuenta_corriente') setMetodo('efectivo') }} />
+              <input type="radio" checked={!esAlumno} onChange={() => { setEsAlumno(false); if (metodo === 'cuenta_corriente' || metodo === 'parcial') setMetodo('efectivo') }} />
               Externo
             </label>
           </div>
@@ -691,16 +703,28 @@ function NuevaVentaModal({ onClose }) {
 
         <div>
           <label className="block text-xs text-dark-muted mb-1">Método de pago</label>
-          <div className="flex gap-2">
-            {METODOS.filter(m => esAlumno || m.val !== 'cuenta_corriente').map(m => (
+          <div className="grid grid-cols-2 gap-2">
+            {metodosDisponibles.map(m => (
               <button key={m.val} onClick={() => setMetodo(m.val)}
-                className={clsx('flex-1 text-sm py-1.5 rounded-lg border transition-colors', metodo === m.val ? 'bg-primary-dark text-white border-primary-dark' : 'border-dark-border text-dark-muted hover:text-dark-text')}>
+                className={clsx('text-sm py-1.5 rounded-lg border transition-colors', metodo === m.val ? 'bg-primary-dark text-white border-primary-dark' : 'border-dark-border text-dark-muted hover:text-dark-text')}>
                 {m.label}
               </button>
             ))}
           </div>
           {metodo === 'cuenta_corriente' && (
             <p className="text-xs text-amber-400 mt-1">La deuda se registrará en la cuenta corriente del alumno.</p>
+          )}
+          {metodo === 'parcial' && (
+            <div className="mt-2 space-y-2 bg-dark-border/50 rounded-lg p-2.5">
+              <div className="flex items-center gap-2">
+                <label className="text-xs text-dark-muted whitespace-nowrap">Pagó ahora $</label>
+                <input type="number" min="0" className="input flex-1 text-sm" value={pagaAhora}
+                  onChange={e => setPagaAhora(e.target.value)} placeholder="0" />
+              </div>
+              <p className="text-xs text-amber-400">
+                Queda debiendo <span className="font-semibold">{money(resto)}</span> en la cuenta corriente del alumno.
+              </p>
+            </div>
           )}
         </div>
 

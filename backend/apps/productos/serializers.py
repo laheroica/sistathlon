@@ -97,6 +97,11 @@ class VentaItemWriteSerializer(serializers.ModelSerializer):
 class VentaSerializer(serializers.ModelSerializer):
     items         = VentaItemReadSerializer(many=True, read_only=True)
     items_write   = VentaItemWriteSerializer(many=True, write_only=True, source='items')
+    # Pago parcial / seña: cuánto pagó el comprador en el momento de la venta.
+    # Solo aplica cuando metodo_pago='cuenta_corriente' (el resto queda como deuda).
+    monto_pagado  = serializers.DecimalField(
+        max_digits=12, decimal_places=2, write_only=True, required=False, default=0
+    )
     alumno_nombre = serializers.SerializerMethodField()
     metodo_label  = serializers.SerializerMethodField()
 
@@ -105,7 +110,7 @@ class VentaSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'fecha', 'alumno', 'alumno_nombre', 'comprador_nombre',
             'sede', 'metodo_pago', 'metodo_label', 'total', 'notas',
-            'items', 'items_write',
+            'items', 'items_write', 'monto_pagado',
         ]
 
     def get_alumno_nombre(self, obj):
@@ -117,7 +122,9 @@ class VentaSerializer(serializers.ModelSerializer):
         return obj.get_metodo_pago_display()
 
     def create(self, validated_data):
-        items_data = validated_data.pop('items', [])
+        from decimal import Decimal
+        items_data   = validated_data.pop('items', [])
+        monto_pagado = validated_data.pop('monto_pagado', 0) or 0
         venta = Venta.objects.create(**validated_data)
         sede  = venta.sede  # '107' o '24'
 
@@ -149,6 +156,20 @@ class VentaSerializer(serializers.ModelSerializer):
                 descripcion=f"Venta #{venta.id}",
                 venta=venta,
             )
+            # Pago parcial (seña): el comprador pagó algo en el momento.
+            # Se registra como abono inmediato; el saldo restante queda como deuda.
+            pagado = Decimal(str(monto_pagado))
+            if pagado > 0:
+                if pagado > venta.total:
+                    pagado = venta.total
+                MovimientoCuentaCorriente.objects.create(
+                    alumno_id=venta.alumno_id,
+                    fecha=venta.fecha,
+                    tipo='pago',
+                    monto=pagado,
+                    descripcion=f"Seña venta #{venta.id}",
+                    venta=venta,
+                )
 
         return venta
 
