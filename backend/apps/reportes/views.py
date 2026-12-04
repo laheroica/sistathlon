@@ -181,10 +181,27 @@ def personalizado(request):
         out.sort(key=lambda r: (r['horario'] == '', r['horario'], r['nombre'].lower()))
         return out
 
-    # Grupos "puros": disciplina seleccionada (principal o 2da actividad), sin
-    # combo, solo quienes pagaron el mes
+    # Combos: qué disciplinas agrupa cada uno (se usa acá y más abajo)
+    combo_disciplinas = {
+        ComboTipo.HYROX_CF: {'HX', 'CF'},
+        ComboTipo.HYROX_HF: {'HX', 'HF'},
+    }
+    # Para cada disciplina, los combos que YA la incluyen: a esos alumnos no los
+    # listamos en el grupo "puro" de esa disciplina (van en el grupo del combo).
+    # Pero una actividad suelta que NO es parte del combo (ej. Calistenia de un
+    # alumno con combo Hyrox+HF) sí debe aparecer en su grupo puro.
+    combo_cubre = {}
+    for combo_cod, discs in combo_disciplinas.items():
+        for d in discs:
+            combo_cubre.setdefault(d, []).append(combo_cod)
+
+    # Grupos "puros": disciplina seleccionada (principal, 2da o 3ra actividad),
+    # excluyendo solo a quienes la hacen dentro de un combo; solo quienes pagaron el mes
     for cod in codigos:
-        qs = base_qs.filter(Q(disciplina=cod) | Q(disciplina_2=cod) | Q(disciplina_3=cod)).filter(combo='', id__in=pagadores_ids)
+        qs = (base_qs
+              .filter(Q(disciplina=cod) | Q(disciplina_2=cod) | Q(disciplina_3=cod))
+              .filter(id__in=pagadores_ids)
+              .exclude(combo__in=combo_cubre.get(cod, [])))
         ids = list(qs.values_list('id', flat=True))
         if ids:
             ids_totales.update(ids)
@@ -200,10 +217,6 @@ def personalizado(request):
 
     # Grupos "combo": se muestran si están tildadas todas las disciplinas del combo,
     # o si se tildó una sola disciplina que forma parte de ese combo
-    combo_disciplinas = {
-        ComboTipo.HYROX_CF: {'HX', 'CF'},
-        ComboTipo.HYROX_HF: {'HX', 'HF'},
-    }
     for combo_codigo, disc_req in combo_disciplinas.items():
         combo_aplica = disc_req.issubset(codigos_set) or (
             len(codigos_set) == 1 and codigos_set.issubset(disc_req)
