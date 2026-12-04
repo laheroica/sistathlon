@@ -91,10 +91,15 @@ class Alumno(models.Model):
     frecuencia_2 = models.CharField(max_length=10, blank=True, default='', choices=Frecuencia.choices)
     sede_2       = models.CharField(max_length=10, blank=True, default='')  # código de Sede; puede diferir de sede
     horario_2    = models.CharField(max_length=20, blank=True, default='')
+    # Precio que el alumno paga POR esta actividad extra (para repartir la recaudación
+    # por disciplina: ej. liquidar a un profe el % de lo que recauda su disciplina).
+    # 0 = la actividad extra no suma aparte (su cuota ya está en la disciplina principal).
+    precio_2     = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     disciplina_3 = models.CharField(max_length=5, blank=True, default='', choices=Disciplina.choices)
     frecuencia_3 = models.CharField(max_length=10, blank=True, default='', choices=Frecuencia.choices)
     sede_3       = models.CharField(max_length=10, blank=True, default='')
     horario_3    = models.CharField(max_length=20, blank=True, default='')
+    precio_3     = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
     # Beneficios (QR): UUID del sistema de beneficios en Google (hoja "Beneficios Athlon").
     # Vacío = el alumno todavía no tiene QR asignado.

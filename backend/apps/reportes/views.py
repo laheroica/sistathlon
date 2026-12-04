@@ -161,20 +161,30 @@ def personalizado(request):
         for a in alumnos:
             sede = a.sede
             horario = getattr(a, campo_horario, '') or ''
-            # Si aparece en este grupo por una actividad adicional, mostrar sus datos
-            if disc_cod and a.disciplina != disc_cod:
-                if a.disciplina_2 == disc_cod:
-                    sede = a.sede_2 or a.sede
-                    horario = a.horario_2 or ''
-                elif a.disciplina_3 == disc_cod:
-                    sede = a.sede_3 or a.sede
-                    horario = a.horario_3 or ''
+            pago_total = float(pagos_por_alumno.get(a.id, 0))
+            p2 = float(a.precio_2 or 0)
+            p3 = float(a.precio_3 or 0)
+            # Monto que corresponde a ESTE grupo (para repartir la recaudación por
+            # disciplina). Si el alumno aparece acá por una actividad extra, cuenta
+            # solo el precio de esa actividad; si aparece por su disciplina principal
+            # (o por el combo), cuenta el resto (pago total − las actividades extra).
+            if disc_cod and a.disciplina != disc_cod and a.disciplina_2 == disc_cod:
+                sede = a.sede_2 or a.sede
+                horario = a.horario_2 or ''
+                monto = p2
+            elif disc_cod and a.disciplina != disc_cod and a.disciplina_3 == disc_cod:
+                sede = a.sede_3 or a.sede
+                horario = a.horario_3 or ''
+                monto = p3
+            else:
+                extras = (p2 if a.disciplina_2 else 0) + (p3 if a.disciplina_3 else 0)
+                monto = max(pago_total - extras, 0)
             out.append({
                 'id': a.id,
                 'nombre': a.nombre_completo,
                 'sede': sede,
                 'horario': horario,
-                'monto_pagado': float(pagos_por_alumno.get(a.id, 0)),
+                'monto_pagado': monto,
             })
         # Ordenar por horario (HH:MM -> alfabetico = cronologico); los que no
         # tienen horario cargado van al final. Desempate por nombre.

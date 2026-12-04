@@ -39,8 +39,8 @@ export default function NuevoAlumnoPage() {
     nombre: '', apellido: '', dni: '', celular: '', email: '', instagram: '',
     fecha_nacimiento: '', sede: '', fecha_inicio: new Date().toISOString().split('T')[0],
     disciplina: '', frecuencia: '', tipo_precio: 'regular', horario: '', bonus_pack: false, notas: '',
-    disciplina_2: '', frecuencia_2: '', sede_2: '', horario_2: '',
-    disciplina_3: '', frecuencia_3: '', sede_3: '', horario_3: '',
+    disciplina_2: '', frecuencia_2: '', sede_2: '', horario_2: '', precio_2: '',
+    disciplina_3: '', frecuencia_3: '', sede_3: '', horario_3: '', precio_3: '',
     cuota_actual: 0, pertenencia: 'athlon', porcentaje_athlon: 100, precio_especial: false, motivo_precio_especial: '',
   })
   const [cuotaInfo, setCuotaInfo]     = useState(null)
@@ -106,6 +106,8 @@ export default function NuevoAlumnoPage() {
     const payload = {
       ...form,
       fecha_nacimiento: form.fecha_nacimiento || null,
+      precio_2: parseFloat(form.precio_2) || 0,
+      precio_3: parseFloat(form.precio_3) || 0,
     }
     mutation.mutate(payload, {
       onSuccess: (data) => {
@@ -338,7 +340,7 @@ export default function NuevoAlumnoPage() {
               { n: '2', titulo: 'Segunda actividad (opcional)' },
               { n: '3', titulo: 'Tercera actividad (opcional)' },
             ].map(({ n, titulo }) => {
-              const fDisc = `disciplina_${n}`, fFrec = `frecuencia_${n}`, fSede = `sede_${n}`, fHor = `horario_${n}`
+              const fDisc = `disciplina_${n}`, fFrec = `frecuencia_${n}`, fSede = `sede_${n}`, fHor = `horario_${n}`, fPrecio = `precio_${n}`
               // La 3ra actividad solo se ofrece si ya se eligió una 2da
               if (n === '3' && !form.disciplina_2) return null
               return (
@@ -351,7 +353,7 @@ export default function NuevoAlumnoPage() {
                         type="button"
                         onClick={() => {
                           set(fDisc, value)
-                          if (!value) { set(fFrec, ''); set(fSede, ''); set(fHor, '') }
+                          if (!value) { set(fFrec, ''); set(fSede, ''); set(fHor, ''); set(fPrecio, '') }
                           else {
                             const opts = FRECUENCIAS[value] || []
                             set(fFrec, opts.length === 1 ? opts[0].value : '')
@@ -370,27 +372,44 @@ export default function NuevoAlumnoPage() {
                     ))}
                   </div>
                   {form[fDisc] && (
-                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-xs text-dark-muted mb-1">Sede</label>
-                        <select className="input" value={form[fSede]} onChange={(e) => set(fSede, e.target.value)}>
-                          {sedeOptions.map(s => <option key={s.val} value={s.val}>{s.label}</option>)}
-                        </select>
+                    <>
+                      <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-xs text-dark-muted mb-1">Sede</label>
+                          <select className="input" value={form[fSede]} onChange={(e) => set(fSede, e.target.value)}>
+                            {sedeOptions.map(s => <option key={s.val} value={s.val}>{s.label}</option>)}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-dark-muted mb-1">Frecuencia</label>
+                          <select className="input" value={form[fFrec]} onChange={(e) => set(fFrec, e.target.value)}>
+                            <option value="">—</option>
+                            {(FRECUENCIAS[form[fDisc]] || []).map(({ value, label }) => (
+                              <option key={value} value={value}>{label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-dark-muted mb-1">Horario</label>
+                          <input className="input" placeholder="ej: 19hs" value={form[fHor]} onChange={(e) => set(fHor, e.target.value)} />
+                        </div>
                       </div>
-                      <div>
-                        <label className="block text-xs text-dark-muted mb-1">Frecuencia</label>
-                        <select className="input" value={form[fFrec]} onChange={(e) => set(fFrec, e.target.value)}>
-                          <option value="">—</option>
-                          {(FRECUENCIAS[form[fDisc]] || []).map(({ value, label }) => (
-                            <option key={value} value={value}>{label}</option>
-                          ))}
-                        </select>
+                      <div className="mt-3">
+                        <label className="block text-xs text-dark-muted mb-1">Precio de esta actividad ($)</label>
+                        <div className="relative max-w-[200px]">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-muted text-sm">$</span>
+                          <input
+                            type="number" step="1000" min="0" placeholder="0"
+                            className="input pl-7 text-sm"
+                            value={form[fPrecio]}
+                            onChange={(e) => set(fPrecio, e.target.value)}
+                          />
+                        </div>
+                        <p className="text-[11px] text-dark-muted mt-1">
+                          Cuánto paga por esta actividad aparte. Se usa para repartir la recaudación por disciplina (ej. liquidar al profe el % de su disciplina). Dejalo en 0 si ya está incluida en la cuota principal.
+                        </p>
                       </div>
-                      <div>
-                        <label className="block text-xs text-dark-muted mb-1">Horario</label>
-                        <input className="input" placeholder="ej: 19hs" value={form[fHor]} onChange={(e) => set(fHor, e.target.value)} />
-                      </div>
-                    </div>
+                    </>
                   )}
                 </div>
               )

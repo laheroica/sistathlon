@@ -503,7 +503,7 @@ export default function FichaAlumnoPanel({ alumno: alumnoInit, open, onClose }) 
             { n: '2', titulo: 'Segunda actividad', orden: '2da' },
             { n: '3', titulo: 'Tercera actividad', orden: '3ra' },
           ].map(({ n, titulo, orden }) => {
-            const fDisc = `disciplina_${n}`, fFrec = `frecuencia_${n}`, fSede = `sede_${n}`, fHor = `horario_${n}`
+            const fDisc = `disciplina_${n}`, fFrec = `frecuencia_${n}`, fSede = `sede_${n}`, fHor = `horario_${n}`, fPrecio = `precio_${n}`
             // La 3ra actividad solo se ofrece si ya hay una 2da cargada
             if (n === '3' && !alumno.disciplina_2) return null
             return (
@@ -519,7 +519,7 @@ export default function FichaAlumnoPanel({ alumno: alumnoInit, open, onClose }) 
                       value={alumno[fDisc] || ''}
                       onChange={(v) => {
                         setPend(fDisc, v)
-                        if (!v) { setPend(fFrec, ''); setPend(fSede, ''); setPend(fHor, '') }
+                        if (!v) { setPend(fFrec, ''); setPend(fSede, ''); setPend(fHor, ''); setPend(fPrecio, 0) }
                         else {
                           if (!alumno[fFrec]) setPend(fFrec, FRECUENCIAS[v]?.[0] || '')
                           if (!alumno[fSede]) setPend(fSede, alumno.sede)
@@ -556,6 +556,21 @@ export default function FichaAlumnoPanel({ alumno: alumnoInit, open, onClose }) 
                           value={alumno[fHor] || ''}
                           onChange={(e) => setPend(fHor, e.target.value)}
                         />
+                      </div>
+                      <div>
+                        <p className="text-xs text-dark-muted mb-1.5">Precio de esta actividad ($)</p>
+                        <div className="relative w-32">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-dark-muted text-sm">$</span>
+                          <input
+                            type="number" step="1000" min="0" placeholder="0"
+                            className="input w-32 pl-6 text-sm"
+                            value={alumno[fPrecio] ?? ''}
+                            onChange={(e) => setPend(fPrecio, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                          />
+                        </div>
+                        <p className="text-[11px] text-dark-muted mt-1 max-w-xs">
+                          Lo que paga por esta actividad aparte. Reparte la recaudación por disciplina (ej. % del profe). 0 = ya incluida en la cuota principal.
+                        </p>
                       </div>
                     </>
                   )}
