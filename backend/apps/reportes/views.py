@@ -247,9 +247,11 @@ def personalizado(request):
                 'alumnos': serializar_alumnos(qs, pagos_por_alumno, 'horario_combo'),
             })
 
-    total_cobrado = Pago.objects.filter(
-        mes=mes, alumno_id__in=ids_totales
-    ).aggregate(t=Sum('monto'))['t'] or 0
+    # Total cobrado = suma de lo que se muestra en las columnas (recaudación ya
+    # repartida por disciplina según precio_2/precio_3), para que cuadre con el
+    # listado. NO es el crudo de Pago: un alumno con combo + actividad extra
+    # aporta a cada disciplina solo su parte.
+    total_cobrado = sum(al['monto_pagado'] for g in grupos for al in g['alumnos'])
 
     return Response({
         'grupos': grupos,
