@@ -4,7 +4,7 @@ WORKDIR /frontend
 COPY frontend/package.json ./
 RUN npm install
 # Cache-bust: forzar recompilado del frontend cuando cambia el source
-ARG CACHEBUST=20260715-2
+ARG CACHEBUST=20261208-1
 COPY frontend/ ./
 RUN npm run build
 

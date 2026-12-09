@@ -1,12 +1,13 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calendar, Plus, Pencil, Trash2, ChevronLeft, ChevronRight, AlertTriangle, Grid, Ban } from 'lucide-react'
+import { Calendar, Plus, Pencil, Trash2, ChevronLeft, ChevronRight, AlertTriangle, Grid, Ban, Download } from 'lucide-react'
 import clsx from 'clsx'
 import api from '../lib/api'
 import HorarioPanel from '../components/horarios/HorarioPanel'
 import ModificacionPanel from '../components/horarios/ModificacionPanel'
 import { useDisciplinas } from '../hooks/useDisciplinas'
 import { useNegocio } from '../hooks/useNegocio'
+import { abrirHorariosSemanaPDF } from '../lib/horariosSemanaPDF'
 
 const DIAS_SEMANA = [
   { val: 'lun', label: 'Lunes',     dow: 1 },
@@ -69,6 +70,7 @@ export default function HorariosPage() {
   const [panel,  setPanel]  = useState(null)
   const [modPanel, setModPanel] = useState(null)  // { horario, fecha } | null
   const [bajaModal, setBajaModal] = useState(null) // horario a dar de baja | null
+  const [exportando, setExportando] = useState(false)
 
   // Disciplinas dinámicas
   const { discs, labelMap: apiLabelMap, colorMap: apiColorMap } = useDisciplinas()
@@ -127,6 +129,36 @@ export default function HorariosPage() {
     if (!confirm('¿Eliminar esta modificación?')) return
     await api.delete(`/horarios/real/${id}/`)
     invalidate()
+  }
+
+  // Exporta la grilla de la semana (todas las sedes) a PDF. Lee en vivo, así se
+  // puede exportar las veces que haga falta si hay cambios.
+  async function exportarSemana() {
+    if (exportando) return
+    try {
+      setExportando(true)
+      const fecha = semanaISO
+      const sedes = await Promise.all(
+        sedeOptions.map(s =>
+          api.get('/horarios/maestro/', { params: { sede: s.val, activo: 'true', fecha } })
+            .then(r => ({
+              nombre: /athlon/i.test(s.label) ? s.label : `Athlon ${s.label}`,
+              horarios: r.data,
+            }))
+        )
+      )
+      const mes = MESES_ES[lunes.getMonth()].toUpperCase()
+      const semanaLabel = `${mes} | ${fmtCorto(lunes)} al ${fmtCorto(addDays(lunes, 4))}`
+      abrirHorariosSemanaPDF({
+        sedes,
+        semanaLabel,
+        discLabel: DISC_LABEL,
+        discColor: DISC_COLOR,
+        discOrder: DISC_ORDER_FB,
+      })
+    } finally {
+      setExportando(false)
+    }
   }
 
   function navSemana(delta) {
@@ -275,6 +307,13 @@ export default function HorariosPage() {
               >{s.label}</button>
             ))}
           </div>
+
+          {vista === 'semana' && (
+            <button onClick={exportarSemana} disabled={exportando} title="Exportar la grilla de la semana a PDF"
+              className="flex items-center gap-2 bg-primary-dark hover:bg-primary-dark/80 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors disabled:opacity-50">
+              <Download size={15}/> {exportando ? 'Generando…' : 'Exportar PDF'}
+            </button>
+          )}
 
           {vista === 'maestra' && (
             <button onClick={() => setPanel('nuevo')}
