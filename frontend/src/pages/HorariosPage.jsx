@@ -71,6 +71,7 @@ export default function HorariosPage() {
   const [modPanel, setModPanel] = useState(null)  // { horario, fecha } | null
   const [bajaModal, setBajaModal] = useState(null) // horario a dar de baja | null
   const [exportando, setExportando] = useState(false)
+  const [diaModal, setDiaModal] = useState(null)  // { idx, fecha } | null
 
   // Disciplinas dinámicas
   const { discs, labelMap: apiLabelMap, colorMap: apiColorMap } = useDisciplinas()
@@ -138,14 +139,35 @@ export default function HorariosPage() {
     try {
       setExportando(true)
       const fecha = semanaISO
+      const colorProfe = Object.fromEntries(profes.map(p => [p.id, p.color]))
       const sedes = await Promise.all(
-        sedeOptions.map(s =>
-          api.get('/horarios/maestro/', { params: { sede: s.val, activo: 'true', fecha } })
-            .then(r => ({
-              nombre: /athlon/i.test(s.label) ? s.label : `Athlon ${s.label}`,
-              horarios: r.data,
-            }))
-        )
+        sedeOptions.map(async s => {
+          const [maestro, mods] = await Promise.all([
+            api.get('/horarios/maestro/', { params: { sede: s.val, activo: 'true', fecha } }).then(r => r.data),
+            api.get('/horarios/real/', { params: { semana: fecha, sede: s.val } }).then(r => r.data),
+          ])
+          // Aplicar las modificaciones de la semana (suspensiones y cambios de profe)
+          const horarios = maestro.map(h => {
+            const i = DIAS_SEMANA.findIndex(d => d.val === h.dia)
+            if (i < 0) return h
+            const f = toISO(addDays(lunes, i))
+            const mod = mods.find(m => m.fecha === f && m.hora === h.hora && m.disciplina === h.disciplina)
+            if (!mod) return h
+            if (mod.cancelada) return { ...h, suspendida: true, motivo: mod.motivo || '' }
+            if (mod.profe_real && mod.profe_real !== h.profe) {
+              return {
+                ...h,
+                profe_nombre: mod.profe_real_nombre || h.profe_nombre,
+                profe_color:  colorProfe[mod.profe_real] || '#eab308',
+              }
+            }
+            return h
+          })
+          return {
+            nombre: /athlon/i.test(s.label) ? s.label : `Athlon ${s.label}`,
+            horarios,
+          }
+        })
       )
       const mes = MESES_ES[lunes.getMonth()].toUpperCase()
       const semanaLabel = `${mes} | ${fmtCorto(lunes)} al ${fmtCorto(addDays(lunes, 4))}`
@@ -159,6 +181,42 @@ export default function HorariosPage() {
     } finally {
       setExportando(false)
     }
+  }
+
+  // Suspende (o reactiva) todas las clases de un día de una vez, ej. feriados.
+  // Después se pueden habilitar turnos sueltos quitando la suspensión de cada uno.
+  async function suspenderDia({ idx, motivo, todas }) {
+    const dia   = DIAS_SEMANA[idx].val
+    const fecha = toISO(addDays(lunes, idx))
+    const sedes = todas ? sedeOptions.map(s => s.val) : [sede]
+    for (const sd of sedes) {
+      const [maestro, mods] = await Promise.all([
+        api.get('/horarios/maestro/', { params: { sede: sd, activo: 'true', fecha: semanaISO } }).then(r => r.data),
+        api.get('/horarios/real/', { params: { semana: semanaISO, sede: sd } }).then(r => r.data),
+      ])
+      await Promise.all(maestro.filter(h => h.dia === dia).map(h => {
+        const mod = mods.find(m => m.fecha === fecha && m.hora === h.hora && m.disciplina === h.disciplina)
+        if (mod?.cancelada) return null
+        const payload = {
+          semana_inicio: semanaISO, sede: sd, fecha,
+          hora: h.hora, disciplina: h.disciplina,
+          profe_planificado: h.profe ?? null, profe_real: null,
+          cancelada: true, motivo, nota: mod?.nota ?? '',
+        }
+        return mod ? api.put(`/horarios/real/${mod.id}/`, payload) : api.post('/horarios/real/', payload)
+      }))
+    }
+    invalidate()
+  }
+
+  async function reactivarDia({ idx, todas }) {
+    const fecha = toISO(addDays(lunes, idx))
+    const sedes = todas ? sedeOptions.map(s => s.val) : [sede]
+    for (const sd of sedes) {
+      const mods = await api.get('/horarios/real/', { params: { semana: semanaISO, sede: sd } }).then(r => r.data)
+      await Promise.all(mods.filter(m => m.fecha === fecha && m.cancelada).map(m => api.delete(`/horarios/real/${m.id}/`)))
+    }
+    invalidate()
   }
 
   function navSemana(delta) {
@@ -245,6 +303,15 @@ export default function HorariosPage() {
                   </p>
                 </>
               ) : null}
+              {conFecha && horarios.some(h => h.dia === dia.val) && (
+                <button
+                  onClick={() => setDiaModal({ idx: i })}
+                  title="Suspender todas las clases de este día (ej. feriado)"
+                  className="absolute top-1 right-1 p-1 rounded text-dark-muted/60 hover:text-red-400 hover:bg-red-950/40 transition-colors"
+                >
+                  <Ban size={12}/>
+                </button>
+              )}
             </div>
           )
         })}
@@ -516,6 +583,18 @@ export default function HorariosPage() {
           onSaved={() => { invalidate(); setModPanel(null) }}
         />
       )}
+      {diaModal && (
+        <SuspenderDiaModal
+          diaLabel={DIAS_SEMANA[diaModal.idx].label}
+          fecha={addDays(lunes, diaModal.idx)}
+          sedeLabel={sedeOptions.find(s => s.val === sede)?.label || sede}
+          variasSedes={sedeOptions.length > 1}
+          haySuspendidas={modificaciones.some(m => m.fecha === toISO(addDays(lunes, diaModal.idx)) && m.cancelada)}
+          onSuspender={(opts) => suspenderDia({ idx: diaModal.idx, ...opts })}
+          onReactivar={(opts) => reactivarDia({ idx: diaModal.idx, ...opts })}
+          onClose={() => setDiaModal(null)}
+        />
+      )}
       {bajaModal && (
         <BajaMaestroModal
           horario={bajaModal}
@@ -525,6 +604,69 @@ export default function HorariosPage() {
           onDone={() => { invalidate(); setBajaModal(null) }}
         />
       )}
+    </div>
+  )
+}
+
+// ── Modal: suspender todas las clases de un día (feriados) ─────────────────────
+function SuspenderDiaModal({ diaLabel, fecha, sedeLabel, variasSedes, haySuspendidas, onSuspender, onReactivar, onClose }) {
+  const [motivo, setMotivo] = useState('Feriado')
+  const [todas,  setTodas]  = useState(true)
+  const [busy,   setBusy]   = useState(false)
+  const [err,    setErr]    = useState('')
+  const fechaTxt = `${diaLabel} ${fecha.getDate()} de ${MESES_ES[fecha.getMonth()]}`
+  const alcance  = variasSedes && todas ? 'todas las sedes' : `la sede ${sedeLabel}`
+
+  async function correr(fn) {
+    setBusy(true); setErr('')
+    try { await fn(); onClose() }
+    catch (e) { console.error(e); setErr('No se pudo completar. Probá de nuevo.'); setBusy(false) }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
+      <div className="bg-dark-surface border border-dark-border rounded-2xl w-full max-w-sm p-5 space-y-4" onClick={e => e.stopPropagation()}>
+        <div>
+          <h3 className="text-base font-bold text-dark-text flex items-center gap-2"><Ban size={16} className="text-red-400"/> Suspender el día</h3>
+          <p className="text-sm text-dark-muted mt-0.5">{fechaTxt}</p>
+        </div>
+
+        <div>
+          <label className="block text-xs text-dark-muted mb-1">Motivo</label>
+          <input className="input w-full text-sm" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej: Feriado" />
+        </div>
+
+        {variasSedes && (
+          <label className="flex items-center gap-2 text-sm text-dark-text cursor-pointer">
+            <input type="checkbox" checked={todas} onChange={e => setTodas(e.target.checked)} />
+            Aplicar a todas las sedes
+          </label>
+        )}
+
+        <p className="text-xs text-dark-muted">
+          Se suspenden <span className="text-dark-text font-medium">todas las clases</span> de ese día en {alcance}. Solo afecta esta fecha, no la grilla maestra.
+          Después podés habilitar los turnos que quieras con el <Trash2 size={10} className="inline"/> “Quitar suspensión” de cada clase.
+        </p>
+
+        {err && <p className="text-xs text-red-400">{err}</p>}
+
+        <div className="flex justify-end gap-2 pt-1">
+          <button onClick={onClose} className="btn-ghost text-sm px-3 py-1.5">Cancelar</button>
+          <button onClick={() => correr(() => onSuspender({ motivo: motivo.trim(), todas: variasSedes && todas }))} disabled={busy}
+            className="bg-red-700 hover:bg-red-600 text-white text-sm px-3 py-1.5 rounded-lg disabled:opacity-50">
+            {busy ? 'Procesando…' : 'Suspender todo el día'}
+          </button>
+        </div>
+
+        {haySuspendidas && (
+          <div className="pt-2 border-t border-dark-border">
+            <button onClick={() => correr(() => onReactivar({ todas: variasSedes && todas }))} disabled={busy}
+              className="text-xs text-dark-muted hover:text-green-400 transition-colors disabled:opacity-50">
+              Reactivar todas las clases suspendidas de ese día ({alcance})
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

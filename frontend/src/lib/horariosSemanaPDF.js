@@ -67,9 +67,16 @@ function bloqueSede({ nombre, horarios }, { discLabel, discColor, discOrder }) {
   const thHora = cols.map(c => `<th class="chora">${esc(c.hora)}</th>`).join('')
 
   const filas = dias.map(([dv, dl]) => {
+    // Día completo suspendido (ej. feriado): una sola franja en toda la fila
+    const delDia = horarios.filter(h => h.dia === dv)
+    if (delDia.length && delDia.every(h => h.suspendida)) {
+      const motivo = delDia.find(h => h.motivo)?.motivo || ''
+      return `<tr><th class="dia">${esc(dl)}</th><td class="diasusp" colspan="${cols.length}">SIN CLASES${motivo ? ` · ${esc(motivo)}` : ''}</td></tr>`
+    }
     const celdas = cols.map(c => {
       const h = idx.get(`${dv}__${c.hora}__${c.disc}`)
       if (!h) return `<td class="vac"></td>`
+      if (h.suspendida) return `<td class="susp" title="Suspendida${h.motivo ? ` · ${esc(h.motivo)}` : ''}">✕</td>`
       const bg = h.profe_color || '#e5e7eb'
       return `<td style="background:${bg};color:${textoSobre(bg)}">${esc(h.profe_nombre || '')}</td>`
     }).join('')
@@ -131,6 +138,9 @@ export function abrirHorariosSemanaPDF({
             padding-left:9px; width:52px; }
   table.grid td { font-weight:700; }
   table.grid td.vac { background:#fff; }
+  table.grid td.susp { background:#fee2e2; color:#b91c1c; font-size:12px; font-weight:800; }
+  table.grid td.diasusp { background:repeating-linear-gradient(135deg,#fee2e2 0 8px,#fecaca 8px 16px);
+            color:#991b1b; font-weight:800; font-size:11px; letter-spacing:1px; }
   .vacio { color:#94a3b8; font-size:12px; padding:14px; border:1px solid #e5e7eb; border-top:none; }
   .foot { margin-top:6px; text-align:center; font-size:9px; color:#94a3b8; }
   @media print { body { -webkit-print-color-adjust:exact; print-color-adjust:exact; } .sede{ break-inside:avoid; } }
@@ -141,7 +151,7 @@ export function abrirHorariosSemanaPDF({
     <img src="${logoUrl}" alt="${esc(nombre)}" onerror="this.style.display='none'"/>
   </div>
   ${bloques || '<p class="vacio">No hay clases cargadas.</p>'}
-  <div class="foot">${esc(nombre)} · Horarios de la semana</div>
+  <div class="foot">${esc(nombre)} · Horarios de la semana${sedes.some(x => x.horarios.some(h => h.suspendida)) ? ' · <span style="color:#b91c1c;font-weight:800">✕</span> = clase suspendida' : ''}</div>
   <script>window.onload = () => setTimeout(() => window.print(), 300)<\/script>
 </body></html>`
 
