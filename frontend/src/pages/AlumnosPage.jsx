@@ -2,12 +2,14 @@ import { useState, useCallback, useMemo, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, UserPlus, MessageCircle, Instagram, ChevronDown, DollarSign, Send, CalendarCheck, Download } from 'lucide-react'
+import { Search, UserPlus, MessageCircle, Instagram, ChevronDown, DollarSign, Send, CalendarCheck, Download, FileDown } from 'lucide-react'
 import { format } from 'date-fns'
+import { toast } from 'sonner'
 import { es } from 'date-fns/locale'
 import clsx from 'clsx'
 import api from '../lib/api'
 import { money } from '../lib/format'
+import { abrirListadoHorarioPDF } from '../lib/listadoHorarioPDF'
 import CommandPalette from '../components/ui/CommandPalette'
 import FichaAlumnoPanel from '../components/alumnos/FichaAlumnoPanel'
 import SlidePanel from '../components/ui/SlidePanel'
@@ -120,7 +122,7 @@ function PagoRow({ pago, badgeMap = DISC_BADGE, labelMap = DISC_LABEL }) {
   )
 }
 
-function GrupoPorMes({ hora, pagos, badgeMap = DISC_BADGE, labelMap = DISC_LABEL }) {
+function GrupoPorMes({ hora, pagos, onExportar, badgeMap = DISC_BADGE, labelMap = DISC_LABEL }) {
   const [collapsed, setCollapsed] = useState(false)
   const total = pagos.reduce((s, p) => s + Number(p.monto), 0)
 
@@ -131,9 +133,10 @@ function GrupoPorMes({ hora, pagos, badgeMap = DISC_BADGE, labelMap = DISC_LABEL
 
   return (
     <div className="mb-2">
+      <div className="flex items-center gap-1">
       <button
         onClick={() => setCollapsed(!collapsed)}
-        className="w-full flex items-center gap-2 px-4 py-2 rounded-xl
+        className="flex-1 min-w-0 flex items-center gap-2 px-4 py-2 rounded-xl
           text-sm font-semibold text-dark-text hover:bg-dark-border/30 transition-colors"
       >
         <motion.div animate={{ rotate: collapsed ? -90 : 0 }} transition={{ duration: 0.15 }}>
@@ -152,6 +155,15 @@ function GrupoPorMes({ hora, pagos, badgeMap = DISC_BADGE, labelMap = DISC_LABEL
         </span>
         <span className="text-dark-muted font-normal text-xs ml-2">{pagos.length} pagos</span>
       </button>
+      <button
+        onClick={() => onExportar(hora, pagos)}
+        title={`Exportar a PDF el listado de ${hora}`}
+        aria-label={`Exportar a PDF el listado de ${hora}`}
+        className="p-2 rounded-lg text-dark-muted hover:text-dark-text hover:bg-dark-border/30 transition-colors shrink-0"
+      >
+        <FileDown size={16} />
+      </button>
+      </div>
 
       <AnimatePresence>
         {!collapsed && (
@@ -477,7 +489,7 @@ const MESES_RECIENTES = mesesRecientes()
 export default function AlumnosPage() {
   // Disciplinas dinámicas desde la API
   const { discs, labelMap: apiLabelMap, badgeMap: apiBadgeMap } = useDisciplinas()
-  const { sedeOptions } = useNegocio()
+  const { sedeOptions, sedeLabels, brandingPDF } = useNegocio()
   const labelMap = { ...DISC_LABEL, ...apiLabelMap }
   const badgeMap = { ...DISC_BADGE, ...apiBadgeMap }
   // Orden dinámico: usar el de la API si está disponible, sino el hardcodeado
@@ -583,6 +595,17 @@ export default function AlumnosPage() {
 
   const abrirPago    = useCallback((alumno) => setPagoAlumno(alumno), [])
   const abrirMensaje = useCallback((alumno) => setMsgAlumno(alumno), [])
+
+  // Listado de un horario a PDF: solo nombre, disciplina y días (sin montos)
+  function exportarHorarioPDF(hora, pagosHorario) {
+    const ok = abrirListadoHorarioPDF(hora, pagosHorario, {
+      mesKey: mesPago,
+      sedeLabel: sede ? sedeLabels[sede] || sede : 'Todas las sedes',
+      labelMap,
+      branding: brandingPDF,
+    })
+    if (!ok) toast.error('El navegador bloqueó la ventana del PDF. Permití las ventanas emergentes e intentá de nuevo.')
+  }
 
   function exportarCSV() {
     const filas = esPorMes ? pagos : alumnos
@@ -858,7 +881,7 @@ export default function AlumnosPage() {
                   <span className="text-lg font-bold text-green-400">{money(totalPagos)}</span>
                 </div>
                 {gruposPagos.map(([hora, pagoGrupo]) => (
-                  <GrupoPorMes key={hora} hora={hora} pagos={pagoGrupo} badgeMap={badgeMap} labelMap={labelMap} />
+                  <GrupoPorMes key={hora} hora={hora} pagos={pagoGrupo} onExportar={exportarHorarioPDF} badgeMap={badgeMap} labelMap={labelMap} />
                 ))}
               </motion.div>
             </AnimatePresence>
